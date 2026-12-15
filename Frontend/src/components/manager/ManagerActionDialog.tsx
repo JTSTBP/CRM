@@ -9,7 +9,7 @@ export default function ManagerActionDialog({
   onSaved,
 }: {
   action: ManagerAction;
-  data: ManagerData;
+  data: Pick<ManagerData, "companies" | "employees">;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {

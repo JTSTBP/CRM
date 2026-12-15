@@ -1,5 +1,17 @@
 # Company 360 workspace
 
+## Companies directory
+
+The Company Details list at `/:role/leads` uses the supplied Companies Workspace design while retaining the existing sidebar and navigation. `GET /api/bd-workspace/companies` checks the current active user's role and limits records, aggregates and exports to their company scope. Search includes approved contacts only. The response contains a paginated table/card dataset, filter options and counts before the category tab is applied.
+
+The directory supports industry, comma-separated location, active assignee, lifecycle/contact stage, priority, hiring, follow-up and inclusive IST added-date filters; category tabs; sorting; column selection; up to 200 selected records; and filtered/selected CSV or Excel exports. CSV formula prefixes are escaped; Excel values remain text. Exports require narrowing filters above 10,000 rows.
+
+Active hiring uses recorded Open/Sourcing mandates and subtracts filled positions. Legacy hiring information without a mandate is labelled planned. Stalled accounts require a recorded Contacted transition older than 48 hours. Unknown dates and activity remain unrecorded. The quick preview shows approved contacts, hiring mandates, proposal scope, recorded last touch and the next open task, with existing task and requisition forms. Contact names open that person's contact workspace. Phone dialing retains the mobile-only logging policy.
+
+Admin/Manager bulk actions support one active team executive, priority and stage changes. Stage updates create transition history; Proposal Sent retains the automatic, deduplicated proposal-counting transaction. BD executives can select/export their scoped companies but cannot use managerial bulk updates. Existing create, import and pipeline dialogs remain available.
+
+Verification: `companyDirectory.integration.test.js` covers role scope, pending-contact exclusion, combined filters, summaries, pagination, exports, active team assignment, scoped priority changes and stage audit history. Browser checks use an isolated disposable database.
+
 The company detail screen follows the supplied company reference with Hanken Grotesk typography, blue actions, pale account panels, journey stages, six account metrics, and a main/account-intelligence layout. Existing navigation and sidebars are unchanged. List view actions and legacy `?openLead=` links open `/:role/leads/:id`. Create and edit company forms retain their existing behavior.
 
 ## Functional sections

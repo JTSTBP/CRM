@@ -1454,7 +1454,8 @@ router.put('/:id/poc/:pocId', auth, async (req, res) => {
 // @access  Private (Admin/Manager)
 router.patch('/bulk/update', auth, async (req, res) => {
     try {
-        if (!['Admin', 'Manager'].includes(req.user.role)) {
+        const access = await bdAccess.scope(req.user);
+        if (!['Admin', 'Manager'].includes(access.role)) {
             return res.status(403).json({ message: 'Access denied.' });
         }
 
@@ -1462,6 +1463,14 @@ router.patch('/bulk/update', auth, async (req, res) => {
 
         if (!updates || Object.keys(updates).length === 0) {
             return res.status(400).json({ message: 'Please provide updates.' });
+        }
+
+        if (updates.assignedBy) {
+            const assignee = await User.findOne({ $and: [{ _id: updates.assignedBy, status: 'Active', role: 'BD Executive' }, bdAccess.ownerQuery(access, '_id')] });
+            if (!assignee) return res.status(400).json({ message: 'Choose an active executive from your team.' });
+        }
+        if (updates['companyProfile.priority'] && !['High','Normal','Low'].includes(updates['companyProfile.priority'])) {
+            return res.status(400).json({ message: 'Choose a valid priority.' });
         }
 
         let query = {};
@@ -1473,7 +1482,7 @@ router.patch('/bulk/update', auth, async (req, res) => {
             return res.status(400).json({ message: 'Please provide IDs or a global selection flag.' });
         }
 
-        if (req.user.role === 'Manager') {
+        if (access.role === 'Manager') {
             const reporters = await User.find({ reporter: req.user.id }).select('_id');
             const userIds = [req.user.id].concat(reporters.map(r => r._id.toString()));
             query = {
@@ -1491,16 +1500,15 @@ router.patch('/bulk/update', auth, async (req, res) => {
         }
 
         let result;
-        if(updates.stage === 'Proposal Sent') {
-            const access = await bdAccess.scope(req.user);
+        if(updates.stage) {
             await mongoose.connection.transaction(async session => {
                 const companies = await Lead.find(query).session(session);
-                const changed = companies.filter(company=>company.stage !== 'Proposal Sent');
+                const changed = companies.filter(company=>company.stage !== updates.stage);
                 result = await Lead.updateMany(query,{$set:updates},{session,runValidators:true});
-                await require('../services/proposalStageService').recordProposalStages(changed.map(company=>({...company.toObject(),...updates})),access,session);
-                if(changed.length) await LeadActivity.insertMany(changed.map(company=>({leadId:company._id,type:'Stage Changed',performedBy:access.id,performedByName:access.name,description:'Company status changed to Proposal Sent.',metadata:{from:company.stage,to:'Proposal Sent'},timestamp:new Date()})),{session});
+                if(updates.stage === 'Proposal Sent') await require('../services/proposalStageService').recordProposalStages(changed.map(company=>({...company.toObject(),...updates})),access,session);
+                if(changed.length) await LeadActivity.insertMany(changed.map(company=>({leadId:company._id,type:'Stage Changed',performedBy:access.id,performedByName:access.name,description:`Company status changed to ${updates.stage}.`,metadata:{from:company.stage,to:updates.stage},timestamp:new Date()})),{session});
             });
-        } else result = await Lead.updateMany(query, { $set: updates });
+        } else result = await Lead.updateMany(query, { $set: updates }, {runValidators:true});
 
         res.json({ message: `Successfully updated ${result.modifiedCount} leads.` });
     } catch (err) {
