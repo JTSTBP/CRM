@@ -172,6 +172,14 @@ export default function CompanyPreview({
                 </Link>
               </div>
               <div className="cw-preview-box">
+                {row.hiringReport?.status === "active" && (
+                  <div className="cw-mandate">
+                    <span>{row.hiringReport.role} · {row.hiringReport.location}
+                      <small>{row.hiringReport.source} · Verified {row.hiringReport.verifiedAt}</small>
+                    </span>
+                    <span className="cw-badge">{row.hiringReport.vacancies} reported</span>
+                  </div>
+                )}
                 {active.length ? (
                   active.map((m) => (
                     <div className="cw-mandate" key={m._id}>

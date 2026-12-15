@@ -1,3 +1,4 @@
+import { hiringLabels, hiringColor } from "../company/hiring";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Link,
@@ -19,6 +20,7 @@ import {
   Filter,
   Hourglass,
   LayoutGrid,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -320,15 +322,12 @@ export default function CompaniesWorkspace() {
         return row.industry || "Not recorded";
       case "hiring":
         return (
-          <span
-            className={`cw-badge ${row.hiring === "active" ? "cw-green" : ""}`}
-          >
-            {row.hiring === "active"
-              ? `Actively hiring (${row.openPositions})`
-              : row.hiring === "planned"
-                ? "Hiring planned"
-                : "No active mandate"}
-          </span>
+          <Link className="cw-badge" to={`${prefix}/leads/${row._id}`} state={{ editHiring: true }}
+            title="Edit hiring status" aria-label={`Edit hiring status for ${row.name}: ${hiringLabels[row.hiring]}`}
+            style={{color: hiringColor(row.hiring), background: hiringColor(row.hiring) + "0e"}}>
+            {hiringLabels[row.hiring]}{row.hiring === "active" ? ` (${row.openPositions})` : ""}
+            <Pencil size={11} className="inline ml-1" />
+          </Link>
         );
       case "stage":
         return (
@@ -637,11 +636,7 @@ export default function CompaniesWorkspace() {
               "Wrong Number",
             ])}
             {selectFilter("priority", ["High", "Normal", "Low"])}
-            {selectFilter("hiring", [
-              { value: "active", label: "Actively hiring" },
-              { value: "planned", label: "Hiring planned" },
-              { value: "none", label: "No active hiring" },
-            ])}
+            {selectFilter("hiring", Object.entries(hiringLabels).map(([value, label]) => ({value, label})))}
             {selectFilter("followup", [
               { value: "due", label: "Due today" },
               { value: "overdue", label: "Overdue" },

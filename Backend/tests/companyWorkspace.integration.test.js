@@ -629,3 +629,42 @@ test("inline company edits preserve contact, stage and intelligence data", {skip
   assert.equal(updated.stage, "Contacted");
   assert.equal(updated.points_of_contact[0].name, "HR");
 });
+test("contact moves are scoped, atomic and retry-safe", {skip: !enabled, timeout: 90000}, async () => {
+  const source = await Lead.create({
+    company_name: "From", assignedBy: bd._id,
+    points_of_contact: [{name:"Jay", phone:"12345", primaryContact:true, stakeholderNote:"Original role"}],
+  });
+  const person = source.points_of_contact[0];
+  const path = "/bd-workspace/company/" + source._id;
+  const task = await Task.create({lead_id:source._id, poc_id:person._id, title:"Review", due_date:new Date()});
+  const [target, outside, duplicate] = await Lead.create([
+    {company_name:"Move Target", assignedBy:bd._id},
+    {company_name:"Move Restricted", assignedBy:outsider._id},
+    {company_name:"Existing", assignedBy:bd._id, points_of_contact:[{name:"J",phone:"12345"}]},
+  ]);
+  const matches = await api(bd, path + "/move-targets?q=Move");
+  assert.deepEqual(matches.data.map(row => row.company_name), ["Move Target"]);
+  const payload = {requestId:requestId(), pocId:String(person._id), destinationId:String(target._id)};
+  const move = (fields = {}) => api(bd, path + "/move-contact", "POST", {...payload, ...fields});
+  assert.equal((await move({destinationId:String(outside._id)})).status,404);
+  assert.equal((await move({destinationId:String(duplicate._id)})).status,409);
+  assert.equal((await move({destinationId:String(source._id)})).status,400);
+  assert.equal((await Lead.findById(source._id)).points_of_contact.length,1);
+  const moved = await move();
+  assert.equal(moved.status,200,JSON.stringify(moved.data));
+  assert.deepEqual((await move()).data,moved.data);
+  assert.equal((await Lead.findById(source._id)).points_of_contact.length,0);
+  assert.equal((await Task.findById(task._id)).poc_id,null);
+  const result = await Lead.findById(target._id);
+  assert.equal(result.points_of_contact.length,1);
+  assert.equal(result.points_of_contact[0].primaryContact,false);
+  assert.equal(String(result.points_of_contact[0]._id),payload.pocId);
+  const create = name => api(bd, "/bd-workspace/company/" + target._id + "/move-contact", "POST", {
+    requestId:requestId(), pocId:payload.pocId, newCompany:{company_name:name,website_url:"destination.test"},
+  });
+  assert.equal((await create("Existing")).status,409);
+  const created = await create("New destination");
+  assert.equal(created.status,200,JSON.stringify(created.data));
+  assert.equal((await Lead.findById(created.data.destinationId)).points_of_contact[0].name,"Jay");
+  assert.equal((await Lead.findById(target._id)).points_of_contact.length,0);
+});

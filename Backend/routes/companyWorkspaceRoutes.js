@@ -88,6 +88,18 @@ router.get(
     reporting.timeline(access, req.params.leadId, req.query),
   ),
 );
+const contactMove = require("../services/contactMove");
+router.get(
+  "/company/:leadId/move-targets",
+  handle((req, access) => contactMove.search(access, req.params.leadId, req.query.q)),
+);
+router.post(
+  "/company/:leadId/move-contact",
+  handle((req, access) =>
+    write(access, req.params.leadId, req.body, "contact-moved",
+      (source, session) => contactMove.move(access, source, req.body, session)),
+  ),
+);
 router.get(
   "/company/:leadId/assignees",
   handle(async (req, access) => {
@@ -124,6 +136,9 @@ router.post(
             service.fail("Check the website or LinkedIn address.");
         }
         lead.set(["headquarters", "priority"].includes(key) ? "companyProfile." + key : key, value);
+      }
+      if (Object.hasOwn(body, "hiringReport")) {
+        lead.hiringReport = require("../services/companyHiring").parseHiring(body.hiringReport);
       }
       if (Object.hasOwn(body, "assignee")) {
         if (access.role === "BD Executive") service.fail("Access denied.", 403);

@@ -384,3 +384,32 @@ test(
     );
   },
 );
+test("reported hiring updates directory, filters and company totals without counting mandates twice", {skip: !enabled, timeout:120000}, async () => {
+  const account = await Lead.create({company_name:"Hiring fixture", assignedBy:bd._id});
+  const path = "/bd-workspace/company/" + account._id;
+  const save = (hiringReport, actor = bd) => api(actor, path + "/details", "POST", {requestId:requestId(), hiringReport});
+  const list = async filter => (await api(bd, "/bd-workspace/companies?search=Hiring%20fixture" + filter)).data;
+  const report = {status:"active", role:"Designer", vacancies:7, location:"Delhi", source:"HR call", verifiedAt:"2025-03-10"};
+  assert.equal((await save(report, outsider)).status,404);
+  assert.equal((await save({...report, vacancies:0})).status,400);
+  assert.equal((await save({...report, verifiedAt:"2999-01-01"})).status,400);
+  assert.equal((await save({...report, source:"  "})).status,400);
+  assert.equal((await save(report)).status,200);
+  const active = await list("&hiring=active");
+  assert.equal(active.counts.hiring,1);
+  assert.equal(active.counts.openPositions,7);
+  assert.equal(active.items[0].hiringReport.role,"Designer");
+  assert.equal((await api(bd,path)).data.stats.openPositions,7);
+  const mandate = await Mandate.create({leadId:account._id,ownerId:bd._id,createdBy:bd._id,title:"Confirmed",positions:4,filled:1,status:"Open"});
+  assert.equal((await list("&tab=hiring")).counts.openPositions,3);
+  assert.equal((await save({status:"hold"})).status,200);
+  assert.equal((await list("")).counts.hiring,1);
+  await Mandate.updateOne({_id:mandate._id},{status:"Paused"});
+  for (const status of ["hold","planned","none","unknown"]) {
+    assert.equal((await save({status})).status,200);
+    const result = await list("&hiring="+status);
+    assert.equal(result.items[0].hiring,status);
+    assert.equal(result.counts.hiring,0);
+    assert.equal(result.items[0].hiringReport.role,undefined);
+  }
+});

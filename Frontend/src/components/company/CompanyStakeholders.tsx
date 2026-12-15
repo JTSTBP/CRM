@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import MoveContact from "./MoveContact";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import MobileCallLink from '../phone/MobileCallLink';
 import {
@@ -35,21 +36,23 @@ export default function CompanyStakeholders({
   onEmail: (id: string) => void;
   onSchedule: (id?: string) => void;
 }) {
+  const [moving, setMoving] = useState<Person | null>(null);
   const [search, setSearch] = useState(""),
     [filter, setFilter] = useState("All Contacts"),
     [sort, setSort] = useState("Last Activity"),
     [view, setView] = useState<"Cards" | "Table">("Cards"),
     [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const stateFor = (id: string) =>
-    data.states.find((state) => state.pocId === id);
+  const [openedAt] = useState(() => Date.now());
+  const stateFor = useCallback((id: string) =>
+    data.states.find((state) => state.pocId === id), [data.states]);
   const tier = (person: Person) =>
     person.stakeholderTier && person.stakeholderTier !== "Unmapped"
       ? person.stakeholderTier
       : "Unmapped";
-  const activityAt = (id: string) => {
+  const activityAt = useCallback((id: string) => {
     const state = stateFor(id);
     return state?.lastActivityAt || state?.lastCallAt || "";
-  };
+  }, [stateFor]);
   const visible = useMemo(
     () =>
       data.contacts
@@ -72,7 +75,7 @@ export default function CompanyStakeholders({
                 (new Date(activityAt(b._id)).getTime() || 0) -
                   (new Date(activityAt(a._id)).getTime() || 0),
         ),
-    [data, search, filter, sort],
+    [data.contacts, search, filter, sort, activityAt],
   );
   const reached = data.contacts.filter((person) => {
     const state = stateFor(person._id);
@@ -177,10 +180,15 @@ export default function CompanyStakeholders({
         <Calendar size={12} />
         Schedule
       </button>
+      <button className="co-button" onClick={() => setMoving(person)}>
+        Move to another company
+      </button>
     </div>
   );
   return (
     <div className="st-workspace">
+      {moving && <MoveContact company={data.company} person={moving} prefix={prefix}
+        onClose={() => setMoving(null)} />}
       <div className="st-main">
         <section className="co-card st-architecture">
           <header className="co-section-head">
@@ -531,6 +539,9 @@ export default function CompanyStakeholders({
                       >
                         Log activity
                       </button>
+                      <button className="co-text" onClick={() => setMoving(person)}>
+                        Move to another company
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -587,9 +598,9 @@ export default function CompanyStakeholders({
                   tasks.filter(
                     (task) =>
                       task.type === "Call" &&
-                      new Date(task.due_date) >= new Date() &&
+                      new Date(task.due_date).getTime() >= openedAt &&
                       new Date(task.due_date).getTime() <=
-                        Date.now() + 7 * 86400000,
+                        openedAt + 7 * 86400000,
                   ).length
                 }
               </strong>

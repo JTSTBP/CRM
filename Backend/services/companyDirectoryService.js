@@ -9,6 +9,7 @@ const mongoose = require("mongoose"),
 const service = require("./bdMonitoringService"),
   rules = require("./bdMonitoringRules"),
   normalize = require("./normalizeCompanyArrays");
+const { labels, summarize } = require("./companyHiring");
 const stages = [
   "New",
   "Contacted",
@@ -57,7 +58,7 @@ async function directory(access, query) {
     "sort order",
   );
   check(query.stage, stages, "company stage");
-  check(query.hiring, ["active", "planned", "none"], "hiring status");
+  check(query.hiring, Object.keys(labels), "hiring status");
   check(query.priority, ["High", "Normal", "Low"], "priority");
   check(
     query.followup,
@@ -76,7 +77,7 @@ async function directory(access, query) {
   const leads = (
     await Lead.find({ ...scope, status: { $nin: ["incomplete", "rejected"] } })
       .select(
-        "company_name company_email website_url industry_name company_size stage companyProfile assignedBy assignedTo createdBy points_of_contact createdAt created_at no_of_positions hiring_needs bdPlanning",
+        "company_name company_email website_url industry_name company_size stage hiringReport companyProfile assignedBy assignedTo createdBy points_of_contact createdAt created_at no_of_positions hiring_needs bdPlanning",
       )
       .lean()
   ).map(normalize);
@@ -276,10 +277,7 @@ async function directory(access, query) {
             .map(id)
             .filter(Boolean),
         ),
-      ],
-      planned =
-        !hiring?.count &&
-        (Number(lead.no_of_positions) > 0 || lead.hiring_needs?.length > 0);
+      ];
     return {
       _id: key,
       name: lead.company_name || "Unnamed company",
@@ -298,12 +296,8 @@ async function directory(access, query) {
           .join(", ") ||
         "Unassigned",
       assignedBy: id(lead.assignedBy),
-      hiring: hiring?.active ? "active" : planned ? "planned" : "none",
-      openPositions: hiring?.active
-        ? hiring.positions
-        : planned
-          ? Number(lead.no_of_positions) || 0
-          : 0,
+      ...summarize(lead, hiring),
+      hiringReport: lead.hiringReport,
       contactCount: pocs.length,
       primary: person
         ? {
@@ -446,7 +440,12 @@ async function directory(access, query) {
         Location: row.location,
         Stage: row.stage,
         Priority: row.priority,
-        Hiring: row.hiring,
+        Hiring: labels[row.hiring],
+        "Reported role": row.hiringReport?.role || "",
+        "Reported vacancies": row.hiringReport?.vacancies ?? "",
+        "Hiring location": row.hiringReport?.location || "",
+        "Hiring source": row.hiringReport?.source || "",
+        "Last verified": row.hiringReport?.verifiedAt || "",
         "Open positions": row.openPositions,
         "Assigned owner": row.owner,
         "Primary contact": row.primary?.name || "",

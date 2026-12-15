@@ -1,18 +1,24 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { hiringLabels, type HiringStatus, type HiringReport } from "./hiring";
 import toast from "react-hot-toast";
 import { displayTime, workspaceApi } from "../bd/workspaceApi";
 import type { CompanyUser, CompanyWorkspace } from "./companyTypes";
 
 export default function CompanyHeaderEditor({
-  company, owners, managers, canAssign, onCancel, onSaved,
+  company, owners, managers, canAssign, onCancel, onSaved, hasMandate, focusHiring,
 }: {
   company: CompanyWorkspace["company"];
   owners: CompanyUser[];
   managers: string;
   canAssign: boolean;
+  hasMandate: boolean;
+  focusHiring: boolean;
   onCancel: () => void;
   onSaved: () => Promise<void>;
 }) {
+  const report = company.hiringReport;
+  const [status, setStatus] = useState<HiringStatus | "">(report?.status ?? "");
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
   const [options, setOptions] = useState<CompanyUser[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,7 +50,19 @@ export default function CompanyHeaderEditor({
     event.preventDefault();
     if (busy) return;
     const values = new FormData(event.currentTarget);
-    const changes: Record<string, string> = {};
+    const changes: Record<string, unknown> = {};
+    if (status) {
+      const update = status === "active" ? {
+        status,
+        role: String(values.get("role")).trim(),
+        vacancies: Number(values.get("vacancies")),
+        location: String(values.get("location")).trim(),
+        source: String(values.get("source")).trim(),
+        verifiedAt: String(values.get("verifiedAt")),
+      } : { status };
+      if (Object.entries(update).some(([key, value]) => report?.[key as keyof HiringReport] !== value))
+        changes.hiringReport = update;
+    }
     for (const [key, value] of Object.entries(initial)) {
       if (values.has(key) && values.get(key) !== value)
         changes[key] = String(values.get(key)).trim();
@@ -81,6 +99,12 @@ export default function CompanyHeaderEditor({
             {["Low", "Normal", "High"].map(level => <option key={level}>{level}</option>)}
           </select>
         </label>
+        <label>Hiring status
+          <select autoFocus={focusHiring} value={status} onChange={event => setStatus(event.target.value as HiringStatus)}>
+            {!report && <option value="">Automatic</option>}
+            {Object.entries(hiringLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
         <label>Assigned to
           {assign && options.length ? (
             <select name="assignee" defaultValue={initial.assignee}>
@@ -91,6 +115,18 @@ export default function CompanyHeaderEditor({
           ) : <strong>{owners.map(o => o.name).join(", ") || "Unassigned"}</strong>}
         </label>
       </fieldset>
+      {status === "active" && (
+        <fieldset disabled={busy} className="co-hiring-fields">
+          <legend>Active hiring details</legend>
+          <label>Role<input name="role" required maxLength={300} defaultValue={report?.role} /></label>
+          <label>Vacancies<input name="vacancies" type="number" required min={1} max={1000000} defaultValue={report?.vacancies} /></label>
+          <label>Hiring location<input name="location" required maxLength={300} defaultValue={report?.location} /></label>
+          <label>Information source<input name="source" required maxLength={300} placeholder="HR call, LinkedIn, careers page" defaultValue={report?.source} /></label>
+          <label>Last verified (IST)<input name="verifiedAt" type="date" required max={today} defaultValue={report?.verifiedAt ?? today} /></label>
+        </fieldset>
+      )}
+      {hasMandate && <p>Open or sourcing mandates keep this company in Active Hiring and determine the vacancy count.</p>}
+      {report?.status === "active" && status !== "active" && <p>Saving this status will clear the reported hiring details.</p>}
       <p>Current manager: {managers || "Not recorded"} · Created: {displayTime(company.createdAt)} · Last updated: {displayTime(company.updatedAt)}</p>
       {error && <div role="alert">{error}</div>}
       <div className="co-actions">

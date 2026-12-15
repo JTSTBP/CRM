@@ -390,8 +390,12 @@ async function workspace(access, leadId) {
       .lean(),
   ]);
   const activeMandates = mandates.filter((record) =>
-    ["Open", "Sourcing", "Paused"].includes(record.status),
+    ["Open", "Sourcing"].includes(record.status),
   );
+  const hiringSummary = require("./companyHiring").summarize(lead, {
+    count: mandates.length, active: activeMandates.length,
+    positions: activeMandates.reduce((sum, m) => sum + Math.max(0, m.positions - m.filled), 0),
+  });
   const latestState = states
     .filter((state) => state.lastActivityAt)
     .sort((a, b) => new Date(b.lastActivityAt) - new Date(a.lastActivityAt))[0];
@@ -441,12 +445,7 @@ async function workspace(access, leadId) {
       ).length,
       decisionMakers: contacts.filter((contact) => contact.decisionMaker)
         .length,
-      openPositions: mandates.length
-        ? activeMandates.reduce(
-            (sum, record) => sum + record.positions - record.filled,
-            0,
-          )
-        : (lead.no_of_positions ?? lead.bdPlanning?.openRequirements ?? null),
+      ...hiringSummary,
       proposals: business.filter((record) => record.kind === "proposal").length,
       awaitingFeedback: business.filter(
         (record) =>

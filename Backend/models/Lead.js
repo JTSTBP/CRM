@@ -57,6 +57,13 @@ const LeadSchema = new mongoose.Schema(
         company_email: { type: String },
         company_info: { type: String },
         company_size: { type: String },
+        hiringReport: {
+            type: new mongoose.Schema({
+                status: { type: String, required: true, enum: ["active", "planned", "none", "unknown", "hold"] },
+                role: String, location: String, source: String,
+                vacancies: Number, verifiedAt: String,
+            }, { _id: false }),
+        },
         companyProfile: {
             headquarters: { type: String, maxlength: 300 },
             businessModel: { type: String, maxlength: 300 },

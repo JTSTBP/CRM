@@ -69,6 +69,7 @@ export interface CompanyWorkspace {
     updatedAt: string;
     status: string;
     company_email?: string;
+    hiringReport?: import("./hiring").HiringReport;
     assignedBy?: CompanyUser;
     assignedTo?: CompanyUser[];
     createdBy?: CompanyUser;
@@ -105,6 +106,7 @@ export interface CompanyWorkspace {
     contacts: number;
     approvedContacts: number;
     decisionMakers: number;
+    hiring: import("./hiring").HiringStatus;
     openPositions: number | null;
     proposals: number;
     awaitingFeedback: number;

@@ -1189,3 +1189,19 @@
 .co-inline-editor :is(input, select):focus { outline: 2px solid #2563eb; }
 .co-inline-editor .co-actions { margin-top: 14px; }
 .co-inline-editor [role=alert] { color: #b91c1c; margin-top: 10px; }
+
+
+.co-inline-editor .co-hiring-fields {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid #dbe5fc;
+  background: #f5f8ff;
+  border-radius: 8px;
+}
+.co-hiring-fields legend {
+  color: #004ac6;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 5px;
+}
+.co-hiring-report { overflow-wrap: anywhere; }

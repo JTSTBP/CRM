@@ -1,3 +1,4 @@
+import { hiringLabels, hiringColor } from "../../components/company/hiring";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Link,
@@ -67,6 +68,7 @@ export default function CompanyDetail() {
   const { id } = useParams<{ id: string }>(),
     location = useLocation();
   const [params] = useSearchParams();
+  const editHiring = location.state?.editHiring === true;
   const prefix = location.pathname.startsWith("/admin")
     ? "/admin"
     : location.pathname.startsWith("/manager")
@@ -135,7 +137,7 @@ export default function CompanyDetail() {
     setAction(null);
     setActivity(null);
     setAddContact(false);
-    setEdit(false);
+    setEdit(editHiring);
     setTask(false);
     setTaskContact(undefined);
     setRequirements(false);
@@ -144,7 +146,7 @@ export default function CompanyDetail() {
     setBusiness(null);
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, editHiring]);
   const saved = async () => {
     await load();
   };
@@ -361,6 +363,8 @@ export default function CompanyDetail() {
             company={company}
             owners={owners}
             managers={managers}
+            focusHiring={editHiring}
+            hasMandate={data.mandates.some(m => ["Open", "Sourcing"].includes(m.status))}
             canAssign={["Admin", "Manager"].includes(user.role)}
             onCancel={() => setEdit(false)}
             onSaved={async () => {
@@ -417,6 +421,13 @@ export default function CompanyDetail() {
             <Shield size={15} />
             Manager: {managers || "Not recorded"}
           </p>
+          {company.hiringReport?.status === "active" && (
+            <p className="co-hiring-report">
+              <Briefcase size={15} />
+              <strong>{company.hiringReport.role} · {company.hiringReport.vacancies} reported vacancies</strong>
+              {company.hiringReport.location} · {company.hiringReport.source} · Verified {date(company.hiringReport.verifiedAt)}
+            </p>
+          )}
           <p className="co-hero-meta">
             Lead Source:{" "}
             <strong>{company.lead_source || "Not recorded"}</strong>
@@ -445,10 +456,13 @@ export default function CompanyDetail() {
             {profile.priority || "Normal"} priority <Pencil size={12} />
           </button>
           )}
-          {stats.openPositions !== null && (
-            <span className="co-badge">
-              Hiring: {stats.openPositions} open positions
-            </span>
+          {!edit && (
+            <button type="button" className="co-badge co-priority-button"
+              aria-label="Edit hiring status" onClick={() => { setMore(false); setEdit(true); }}
+              style={{color: hiringColor(stats.hiring || "unknown"), background: hiringColor(stats.hiring || "unknown") + "10"}}>
+              Hiring · {hiringLabels[stats.hiring || "unknown"]}
+              {stats.hiring === "active" && ` (${stats.openPositions})`} <Pencil size={12} />
+            </button>
           )}
           <span className="co-badge co-neutral">
             {company.status === "approved" ? "Approved record" : company.status}

@@ -10,7 +10,8 @@ export interface CompanyRow {
   ownerIds: string[];
   owner: string;
   assignedBy: string;
-  hiring: "active" | "planned" | "none";
+  hiring: import("../company/hiring").HiringStatus;
+  hiringReport?: import("../company/hiring").HiringReport;
   openPositions: number;
   contactCount: number;
   primary: null | {
