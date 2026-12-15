@@ -418,9 +418,15 @@ export default function CompanyDetail() {
                 : "Active prospect"}{" "}
             · {company.stage}
           </span>
-          <span className="co-badge co-purple">
-            {profile.priority || "Normal"} priority
-          </span>
+          <button
+            type="button"
+            className="co-badge co-purple co-priority-button"
+            onClick={() => setAction({ kind: "priority" })}
+            aria-label={`Change company priority, currently ${profile.priority || "Normal"}`}
+            title="Change priority"
+          >
+            {profile.priority || "Normal"} priority <Pencil size={12} />
+          </button>
           {stats.openPositions !== null && (
             <span className="co-badge">
               Hiring: {stats.openPositions} open positions

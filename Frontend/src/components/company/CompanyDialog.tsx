@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { workspaceApi, toLocalInput } from "../bd/workspaceApi";
 import type { CompanyWorkspace, Mandate, Proposal } from "./companyTypes";
 export type CompanyAction =
-  | { kind: "profile" | "note" }
+  | { kind: "profile" | "priority" | "note" }
   | { kind: "stage"; stage: string }
   | { kind: "mandate"; record?: Mandate }
   | { kind: "proposal"; record?: Proposal }
@@ -34,6 +34,7 @@ export default function CompanyDialog({
   }, []);
   const titles = {
     profile: "Company intelligence & governance",
+    priority: "Change company priority",
     note: "Add a note or document link",
     stage: "Update account journey",
     mandate: "Hiring mandate & fulfillment",
@@ -70,6 +71,11 @@ export default function CompanyDialog({
     let path = `/company/${data.company._id}/${action.kind}`,
       method = "POST";
     let body: Record<string, unknown> = { ...fields, requestId };
+    if (action.kind === "priority") {
+      path = `/company/${data.company._id}/profile`;
+      // The profile endpoint replaces the full profile; preserve its other fields.
+      body = { ...data.company.companyProfile, priority: fields.priority, requestId };
+    }
     if (action.kind === "stage")
       body.confirmed = form.get("confirmed") === "on";
     if (action.kind === "mandate") {
@@ -148,6 +154,14 @@ export default function CompanyDialog({
       </header>
       <p className="co-muted">{data.company.company_name}</p>
       <form onSubmit={save} className="co-form">
+        {action.kind === "priority" && (
+          <label className="co-full">
+            Account priority
+            <select name="priority" defaultValue={data.company.companyProfile?.priority || "Normal"} required>
+              {["Low", "Normal", "High"].map(value => <option key={value}>{value}</option>)}
+            </select>
+          </label>
+        )}
         {action.kind === "profile" && (
           <>
             {field(
