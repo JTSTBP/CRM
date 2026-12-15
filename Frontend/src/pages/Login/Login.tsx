@@ -3,6 +3,7 @@ import { Mail, Lock, ArrowRight, Eye, EyeOff, Users, Building2, Phone, ShieldChe
 import toast from 'react-hot-toast';
 import { API_BASE_URL } from '../../config';
 import './Login.css';
+import { requestLogin } from './loginRequest';
 
 interface LoginProps {
     type?: 'agent' | 'admin';
@@ -31,39 +32,25 @@ const Login: React.FC<LoginProps> = ({ type = 'agent' }) => {
     const [password, setPassword] = useState('');
 
     const [loading, setLoading] = useState(false);
+    const [loginError, setLoginError] = useState('');
     const [showPassword, setShowPassword] = useState(false);
 
     const isAdmin = type === 'admin';
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (loading) return;
+        setLoginError('');
         setLoading(true);
 
         try {
-            const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    email,
-                    password,
-                    loginType: type, // 'agent' or 'admin'
-                }),
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.message || 'Login failed');
-            }
+            const data = await requestLogin(`${API_BASE_URL}/api/auth/login`, { email, password, loginType: type });
 
             // Success
             localStorage.setItem('token', data.token);
             localStorage.setItem('user', JSON.stringify(data.user));
             localStorage.setItem('loginDate', new Date().toDateString());
 
-            console.log('Login successful:', data);
 
             // Redirect based on role or to a dashboard
             if (data.user.role === 'Admin') {
@@ -75,9 +62,10 @@ const Login: React.FC<LoginProps> = ({ type = 'agent' }) => {
             } else {
                 window.location.href = '/dashboard';
             }
-        } catch (err: any) {
-            console.error('Login error:', err.message);
-            toast.error(err.message || 'Login failed');
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : 'Login failed';
+            setLoginError(message);
+            toast.error(message);
         } finally {
             setLoading(false);
         }
@@ -125,6 +113,7 @@ const Login: React.FC<LoginProps> = ({ type = 'agent' }) => {
                             <div className="login-form-heading"><h2 id="signin-title">Sign in</h2><span>{isAdmin ? 'Admin Portal' : 'App Portal'}</span></div>
                             <p className="login-form-description">{isAdmin ? 'Enter your admin credentials to continue' : 'Sign in to your agent account'}</p>
                             <form onSubmit={handleSubmit} className="login-form">
+                                {loginError && <p role="alert" style={{ color: '#b42318', background: '#fff1f0', padding: '12px', borderRadius: '8px' }}>{loginError}</p>}
                                 <div className="login-field">
                                     <label htmlFor="email">Email</label>
                                     <div className="login-input"><Mail size={19} /><input id="email" name="email" type="email" autoComplete="username" placeholder={isAdmin ? 'admin@company.com' : 'agent@company.com'} value={email} onChange={e => setEmail(e.target.value)} required /></div>
