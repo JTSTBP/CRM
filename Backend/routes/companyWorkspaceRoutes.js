@@ -88,6 +88,58 @@ router.get(
     reporting.timeline(access, req.params.leadId, req.query),
   ),
 );
+router.get(
+  "/company/:leadId/assignees",
+  handle(async (req, access) => {
+    await service.accessibleLead(access, req.params.leadId);
+    if (access.role === "BD Executive") return [];
+    return User.find({
+      ...service.ownerQuery(access, "_id"),
+      status: "Active",
+      role: "BD Executive",
+    }).select("name").sort({ name: 1 }).lean();
+  }),
+);
+router.post(
+  "/company/:leadId/details",
+  handle((req, access) =>
+    write(access, req.params.leadId, req.body, "company-profile", async (lead, session) => {
+      const body = req.body;
+      for (const key of ["company_name", "website_url", "linkedin_link", "company_size",
+        "industry_name", "company_email", "lead_source", "headquarters", "priority"]) {
+        if (!Object.hasOwn(body, key)) continue;
+        const value = boundedText(body[key], key.replaceAll("_", " "), key.endsWith("_url") || key === "linkedin_link" ? 2048 : 300);
+        if (key === "company_name" && !value) service.fail("Enter a company name.");
+        if (key === "priority" && !["Low", "Normal", "High"].includes(value))
+          service.fail("Choose a valid priority.");
+        if (key === "company_email" && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+          service.fail("Enter a valid company email.");
+        if (value && ["website_url", "linkedin_link"].includes(key)) {
+          let url;
+          try {
+            url = new URL(/^https?:\/\//i.test(value) ? value : "https://" + value);
+          } catch { service.fail("Enter a valid website or LinkedIn address."); }
+          if (!url.hostname.includes(".") || url.username || url.password ||
+            (key === "linkedin_link" && !/(^|\.)linkedin\.com$/i.test(url.hostname)))
+            service.fail("Check the website or LinkedIn address.");
+        }
+        lead.set(["headquarters", "priority"].includes(key) ? "companyProfile." + key : key, value);
+      }
+      if (Object.hasOwn(body, "assignee")) {
+        if (access.role === "BD Executive") service.fail("Access denied.", 403);
+        if (lead.assignedTo?.length > 1) service.fail("Manage shared assignments in the directory.");
+        if (!mongoose.isObjectIdOrHexString(body.assignee) || !await User.exists({
+          $and: [service.ownerQuery(access, "_id"),
+            { _id: body.assignee, status: "Active", role: "BD Executive" }],
+        }).session(session)) service.fail("Choose an active executive from your team.");
+        lead.assignedBy = body.assignee;
+        if (lead.assignedTo?.length) lead.assignedTo = [body.assignee];
+      }
+      await lead.save({ session });
+      return { message: "Company details saved." };
+    }),
+  ),
+);
 router.post(
   "/company/:leadId/profile",
   handle((req, access) =>

@@ -1161,3 +1161,31 @@
     padding: 0;
   }
 }
+
+.co-inline-editor fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.co-inline-editor label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: #526685;
+  font-size: 12px;
+  font-weight: 600;
+}
+.co-inline-editor :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #ccd9ef;
+  background: white;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: #0b1c30;
+  font-size: 14px; font-weight: 400; line-height: 20px;
+}
+.co-inline-editor :is(input, select):focus { outline: 2px solid #2563eb; }
+.co-inline-editor .co-actions { margin-top: 14px; }
+.co-inline-editor [role=alert] { color: #b91c1c; margin-top: 10px; }

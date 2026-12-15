@@ -608,3 +608,24 @@ test(
     );
   },
 );
+test("inline company edits preserve contact, stage and intelligence data", {skip: !enabled, timeout: 60000}, async () => {
+  const account = await Lead.create({
+    company_name: "Original", assignedBy: bd._id, stage: "Contacted",
+    companyProfile: { territory: "West" }, points_of_contact: [{name:"HR", phone:"55507"}],
+  });
+  const path = "/bd-workspace/company/" + account._id;
+  const save = (user, fields) => api(user, path + "/details", "POST", {...fields, requestId: requestId()});
+  assert.equal((await save(outsider, {company_name:"Denied"})).status, 404);
+  assert.equal((await save(bd, {assignee:String(outsider._id)})).status, 403);
+  assert.equal((await save(manager, {assignee:String(outsider._id)})).status, 400);
+  assert.equal((await save(bd, {company_name:"  "})).status, 400);
+  assert.equal((await save(bd, {company_name:"Updated", priority:"High", headquarters:"Mumbai", lead_source:"Referral"})).status, 200);
+  const updated = (await api(bd, path)).data.company;
+  assert.equal(updated.company_name, "Updated");
+  assert.equal(updated.companyProfile.territory, "West");
+  assert.equal(updated.companyProfile.priority, "High");
+  assert.equal(updated.companyProfile.headquarters, "Mumbai");
+  assert.equal(updated.lead_source, "Referral");
+  assert.equal(updated.stage, "Contacted");
+  assert.equal(updated.points_of_contact[0].name, "HR");
+});

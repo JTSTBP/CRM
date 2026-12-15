@@ -56,7 +56,7 @@ import {
   type Proposal,
 } from "../../components/company/companyTypes";
 import AddPOCModal from "../../components/modals/AddPOCModal";
-import LeadModal from "../../components/modals/LeadModal";
+import CompanyHeaderEditor from "../../components/company/CompanyHeaderEditor";
 import TaskModal from "../../components/modals/TaskModal";
 import SendEmailModal from "../../components/modals/SendEmailModal";
 import PendingLinkedInContacts from "../../components/modals/PendingLinkedInContacts";
@@ -287,10 +287,11 @@ export default function CompanyDetail() {
           </button>
           <button
             className="co-button co-primary"
-            onClick={() => setEdit(true)}
+            disabled={edit || refreshing}
+            onClick={() => { setMore(false); setEdit(true); }}
           >
             <Pencil size={16} />
-            Edit Company
+            {edit ? "Editing Company" : "Edit Company"}
           </button>
           <div className="co-more">
             <button
@@ -354,6 +355,20 @@ export default function CompanyDetail() {
         <div className="co-company-avatar">
           {initials(company.company_name)}
         </div>
+        {edit ? (
+          <CompanyHeaderEditor
+            key={company._id}
+            company={company}
+            owners={owners}
+            managers={managers}
+            canAssign={["Admin", "Manager"].includes(user.role)}
+            onCancel={() => setEdit(false)}
+            onSaved={async () => {
+              await saved();
+              if (currentId.current === company._id) setEdit(false);
+            }}
+          />
+        ) : (
         <div className="co-hero-main">
           <div className="co-title-row">
             <h1>{company.company_name}</h1>
@@ -409,6 +424,7 @@ export default function CompanyDetail() {
             <span>·</span>Last updated: {displayTime(company.updatedAt)}
           </p>
         </div>
+        )}
         <div className="co-hero-badges">
           <span className="co-badge">
             {company.stage === "Onboarded"
@@ -418,6 +434,7 @@ export default function CompanyDetail() {
                 : "Active prospect"}{" "}
             · {company.stage}
           </span>
+          {!edit && (
           <button
             type="button"
             className="co-badge co-purple co-priority-button"
@@ -427,6 +444,7 @@ export default function CompanyDetail() {
           >
             {profile.priority || "Normal"} priority <Pencil size={12} />
           </button>
+          )}
           {stats.openPositions !== null && (
             <span className="co-badge">
               Hiring: {stats.openPositions} open positions
@@ -1021,18 +1039,6 @@ export default function CompanyDetail() {
         }}
         onSuccess={() => void saved()}
       />
-      {edit && (
-        <LeadModal
-          isOpen
-          leadId={company._id}
-          initialMode="edit"
-          onClose={() => {
-            setEdit(false);
-            void saved();
-          }}
-          onUpdate={() => void saved()}
-        />
-      )}
       <SendEmailModal
         open={Boolean(contactEmail)}
         company={company}
