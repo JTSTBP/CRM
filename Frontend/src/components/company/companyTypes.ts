@@ -16,9 +16,17 @@ export interface CompanyUser {
   reporter?: { _id: string; name: string; role: string };
 }
 export interface Mandate {
+  conversations?: {
+    _id: string;
+    contactName: string;
+    spokenAt: string;
+    response: string;
+    recordedByName: string;
+    followupAt?: string;
+  }[];
   _id: string;
   title: string;
-  status: "Open" | "Sourcing" | "Paused" | "Filled" | "Cancelled";
+  status: "Discussion" | "Open" | "Sourcing" | "Paused" | "Filled" | "Cancelled";
   priority: "Low" | "Normal" | "High";
   positions: number;
   filled: number;
@@ -65,6 +73,7 @@ export interface CompanyTimeline {
   page: number;
 }
 export interface CompanyWorkspace {
+  viewerRole?: string;
   company: Omit<ContactData["lead"], "assignedBy" | "assignedTo"> & {
     updatedAt: string;
     status: string;

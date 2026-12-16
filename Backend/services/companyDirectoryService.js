@@ -155,7 +155,7 @@ async function directory(access, query) {
       {
         $group: {
           _id: "$leadId",
-          count: { $sum: 1 },
+          count: { $sum: { $cond: [{ $eq: ["$status", "Discussion"] }, 0, 1] } },
           active: {
             $sum: {
               $cond: [{ $in: ["$status", ["Open", "Sourcing"]] }, 1, 0],

@@ -668,3 +668,54 @@ test("contact moves are scoped, atomic and retry-safe", {skip: !enabled, timeout
   assert.equal((await Lead.findById(created.data.destinationId)).points_of_contact[0].name,"Jay");
   assert.equal((await Lead.findById(target._id)).points_of_contact.length,0);
 });
+test("BD mandate updates retain conversations and create one requested follow-up", {skip: !enabled, timeout: 60000}, async () => {
+  const company = await Lead.create({company_name:"Discussion", assignedBy:bd._id,
+    points_of_contact:[{name:"Client HR"}, {name:"Pending", approvalStatus:"pending"}]});
+  const path = "/bd-workspace/company/" + company._id;
+  const conversation = {pocId:String(company.points_of_contact[0]._id), spokenAt:new Date(Date.now()-60000).toISOString(),
+    response:"Approval Friday", followupAt:new Date(Date.now()+86400000).toISOString()};
+  const payload = {requestId:requestId(), title:"Designer", status:"Open", priority:"Normal",
+    ownerId:String(bd._id), positions:3, filled:0, interviews:0, submissions:0, conversation};
+  const create = fields => api(bd, path+"/mandates", "POST", {...payload,conversation:{...conversation,...fields}});
+  assert.equal((await create({pocId:String(company.points_of_contact[1]._id)})).status,400);
+  assert.equal((await create({followupAt:conversation.spokenAt})).status,400);
+  assert.equal((await create({response:" "})).status,400);
+  assert.equal((await create({spokenAt:conversation.followupAt})).status,400);
+  const saved = await create({});
+  assert.equal(saved.status,200,JSON.stringify(saved.data));
+  assert.equal((await create({})).status,200);
+  const updated = await api(bd,"/bd-workspace/mandates/"+saved.data.mandate._id,"PATCH",{
+    ...payload, revision:0,requestId:requestId(),conversation:{...conversation,response:"Confirmed",followupAt:""}});
+  assert.equal(updated.status,200,JSON.stringify(updated.data));
+  const view = (await api(bd,path)).data;
+  const log = view.mandates[0].conversations;
+  assert.deepEqual(log.map(c=>c.response),["Approval Friday","Confirmed"]);
+  assert.equal(log[0].contactName,"Client HR");
+  assert.equal(log[0].recordedByName,bd.name);
+  assert.equal(view.tasks.length,1);
+  assert.equal(view.tasks[0].poc_id,conversation.pocId);
+  assert.equal(view.tasks[0].due_date,conversation.followupAt);
+  assert.equal(view.tasks[0]._id,log[0].taskId);
+});
+test("BD discussion creates no vacancies and keeps existing fulfillment data", {skip: !enabled, timeout:60000}, async () => {
+  const company = await Lead.create({company_name:"BD update",assignedBy:bd._id,points_of_contact:[{name:"Client"}]});
+  const path = "/bd-workspace/company/"+company._id;
+  const payload = {discussionOnly:true, title:"Roles", requestId:requestId(),
+    conversation:{pocId:String(company.points_of_contact[0]._id),spokenAt:new Date().toISOString(),response:"Waiting for budget"}};
+  const created = await api(bd,path+"/mandates","POST",payload);
+  assert.equal(created.status,200,JSON.stringify(created.data));
+  const result = (await api(bd,path)).data;
+  assert.equal(result.viewerRole,"BD Executive");
+  assert.equal(result.mandates[0].status,"Discussion");
+  assert.equal(result.stats.openPositions,0);
+  assert.equal(result.stats.hiring,"unknown");
+  const existing = await Mandate.create({leadId:company._id,ownerId:bd._id,createdBy:bd._id,
+    title:"Confirmed",status:"Sourcing",positions:6,filled:2,submissions:8,location:"Mumbai",note:"Scope"});
+  const saved = await api(bd,"/bd-workspace/mandates/"+existing._id,"PATCH",
+    {...payload,requestId:requestId(),revision:0,positions:99});
+  assert.equal(saved.status,200,JSON.stringify(saved.data));
+  const revised = await Mandate.findById(existing._id);
+  for (const field of ["title","status","positions","filled","submissions","location","note"])
+    assert.equal(revised[field],existing[field]);
+  assert.equal(revised.conversations.length,1);
+});

@@ -30,7 +30,7 @@ export function Mandates({
   const rows = compact
     ? data.mandates
         .filter((record) =>
-          ["Open", "Sourcing", "Paused"].includes(record.status),
+          ["Discussion", "Open", "Sourcing", "Paused"].includes(record.status),
         )
         .slice(0, 2)
     : data.mandates;
@@ -47,7 +47,7 @@ export function Mandates({
             onClick={() => onAction({ kind: "mandate" })}
           >
             <Plus size={14} />
-            Add Mandate
+            {data.viewerRole === "BD Executive" ? "Add hiring discussion" : "Add Mandate"}
           </button>
           <button className="co-text" onClick={onSummary}>
             Edit hiring summary
@@ -58,13 +58,13 @@ export function Mandates({
         <MandateCard
           key={record._id}
           record={record}
+          isBD={data.viewerRole === "BD Executive"}
           onEdit={() => onAction({ kind: "mandate", record })}
         />
       ))}
       {!rows.length && (
         <p className="co-empty">
-          No {compact ? "active " : ""}hiring mandates recorded. Add a mandate
-          to track scope and fulfillment.
+          {data.viewerRole === "BD Executive" ? "Add a hiring discussion to record a client response." : "No hiring mandates recorded."}
         </p>
       )}
       {!compact && (
@@ -85,11 +85,14 @@ export function Mandates({
 }
 function MandateCard({
   record,
+  isBD,
   onEdit,
 }: {
   record: Mandate;
+  isBD: boolean;
   onEdit: () => void;
 }) {
+  const showOperations = !isBD && record.status !== "Discussion";
   const progress = record.positions
     ? Math.round((record.filled / record.positions) * 100)
     : 0;
@@ -100,6 +103,7 @@ function MandateCard({
           <h3>
             {record.title} <span className="co-badge">{record.status}</span>
           </h3>
+          {showOperations && <>
           <p className="co-muted">
             {record.location || "Location not recorded"} · Priority:{" "}
             {record.priority}
@@ -110,11 +114,13 @@ function MandateCard({
               ? ` · Sourcing SLA: ${record.sourcingSlaDays} days`
               : ""}
           </p>
+          </>}
         </div>
         <button className="co-text" onClick={onEdit}>
-          Update progress
+          {isBD ? "Add conversation" : record.status === "Discussion" ? "Create mandate" : "Update progress / conversation"}
         </button>
       </div>
+      {showOperations && <>
       <div className="co-mini-grid">
         {[
           ["Open vacancies", record.positions - record.filled],
@@ -146,6 +152,21 @@ function MandateCard({
         </div>
       </footer>
       {record.note && <p className="co-muted co-prewrap">{record.note}</p>}
+      </>}
+      {!!record.conversations?.length && (
+        <details className="co-discussions" open>
+          <summary>BD conversations ({record.conversations.length})</summary>
+          {[...record.conversations].sort((a, b) => Date.parse(b.spokenAt) - Date.parse(a.spokenAt)).map(item => (
+            <div key={item._id}>
+              <strong>{item.contactName} · {new Date(item.spokenAt).toLocaleString("en-IN")}</strong>
+              <p className="co-prewrap">{item.response}</p>
+              <small>Recorded by {item.recordedByName}
+                {item.followupAt && " · Requested follow-up: " + new Date(item.followupAt).toLocaleString("en-IN")}
+              </small>
+            </div>
+          ))}
+        </details>
+      )}
     </article>
   );
 }

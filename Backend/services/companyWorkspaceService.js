@@ -393,7 +393,7 @@ async function workspace(access, leadId) {
     ["Open", "Sourcing"].includes(record.status),
   );
   const hiringSummary = require("./companyHiring").summarize(lead, {
-    count: mandates.length, active: activeMandates.length,
+    count: mandates.filter(m => m.status !== "Discussion").length, active: activeMandates.length,
     positions: activeMandates.reduce((sum, m) => sum + Math.max(0, m.positions - m.filled), 0),
   });
   const latestState = states
@@ -420,6 +420,7 @@ async function workspace(access, leadId) {
   const stageEnteredAt =
     stageRecord?.timestamp || (lead.stage === "New" ? lead.createdAt : null);
   return {
+    viewerRole: access.role,
     company,
     contacts,
     owners,

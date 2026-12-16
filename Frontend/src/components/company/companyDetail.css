@@ -1205,3 +1205,15 @@
   padding: 0 5px;
 }
 .co-hiring-report { overflow-wrap: anywhere; }
+
+.co-form .co-conversation {
+  background: #f4f7ff;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  min-width: 0;
+}
+.co-conversation .co-check { grid-column: 1 / -1; }
+.co-conversation legend, .co-discussions summary { color: #004ac6; font-weight: 600; }
+.co-discussions { margin-top: 12px; font-size: 13px; overflow-wrap: anywhere; }
+.co-discussions summary { cursor: pointer; }
+.co-discussions > div { background: white; border-radius: 6px; margin-top: 8px; padding: 10px; }
+.co-discussions small { color: #526685; }

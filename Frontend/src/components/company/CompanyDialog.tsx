@@ -27,17 +27,21 @@ export default function CompanyDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const [saving, setSaving] = useState(false),
     [error, setError] = useState("");
+  const bdDiscussion = action.kind === "mandate" && data.viewerRole === "BD Executive";
+  const [addConversation, setAddConversation] = useState(bdDiscussion);
+  const [openedAt] = useState(() => toLocalInput(new Date().toISOString()));
   const [requestId] = useState(() => crypto.randomUUID());
   useEffect(() => {
-    ref.current?.showModal();
-    return () => ref.current?.close();
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
   }, []);
   const titles = {
     profile: "Company intelligence & governance",
     priority: "Change company priority",
     note: "Add a note or document link",
     stage: "Update account journey",
-    mandate: "Hiring mandate & fulfillment",
+    mandate: bdDiscussion ? "Hiring discussion" : "Hiring mandate & fulfillment",
     proposal: "Proposal scope & internal review",
     review: "Proposal workflow",
     contact: "Contact role & decision maker",
@@ -84,6 +88,16 @@ export default function CompanyDialog({
         method = "PATCH";
         body.revision = action.record.revision;
       } else path = `/company/${data.company._id}/mandates`;
+      if (bdDiscussion) body.discussionOnly = true;
+      if (addConversation) {
+        body.conversation = {
+          pocId: fields.pocId,
+          response: fields.response,
+          spokenAt: new Date(String(fields.spokenAt)).toISOString(),
+          followupAt: fields.callbackAt ? new Date(String(fields.callbackAt)).toISOString() : "",
+        };
+        for (const key of ["pocId", "response", "spokenAt", "callbackAt"]) delete body[key];
+      }
       body.dueAt = fields.dueAt
         ? new Date(String(fields.dueAt)).toISOString()
         : "";
@@ -310,7 +324,9 @@ export default function CompanyDialog({
             const mandate = record as Mandate | undefined;
             return (
               <>
-                {field("Mandate title", "title", mandate?.title, "text", true)}
+                {bdDiscussion && mandate && mandate.status !== "Discussion" ? (
+                  <label>Mandate title<input name="title" readOnly value={mandate.title} /></label>
+                ) : field(bdDiscussion ? "Discussion title" : "Mandate title", "title", mandate?.title, "text", true)}
                 <label>
                   Responsible executive
                   <select
@@ -328,11 +344,43 @@ export default function CompanyDialog({
                     ))}
                   </select>
                 </label>
+                <fieldset className="co-full co-conversation">
+                  <legend>BD conversation</legend>
+                  {!bdDiscussion && <label className="co-check">
+                    <input type="checkbox" checked={addConversation} disabled={!data.contacts.length}
+                      onChange={event => setAddConversation(event.target.checked)} />
+                    Record what the contact said
+                  </label>}
+                  {!data.contacts.length && <small>Add an approved company contact to record a conversation.</small>}
+                  {addConversation && <>
+                    <label>Spoke with
+                      <select name="pocId" required defaultValue={data.contacts.length === 1 ? data.contacts[0]._id : ""}>
+                        <option value="">Select a contact</option>
+                        {data.contacts.map(contact => (
+                          <option key={contact._id} value={contact._id}>
+                            {contact.name || contact.email || contact.phone || "Company contact"}
+                            {contact.designation && " - " + contact.designation}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {field("Conversation date and time (local)", "spokenAt", openedAt, "datetime-local", true)}
+                    <label className="co-full">What did the contact say?
+                      <textarea name="response" required maxLength={2000} rows={3}
+                        placeholder="Example: HR expects approval for three roles on Friday. Call back at 3 pm." />
+                    </label>
+                    <label className="co-full">Requested follow-up date and time (local, optional)
+                      <input type="datetime-local" name="callbackAt" min={openedAt} />
+                      <small>Creates a follow-up task for the responsible executive. This does not log a phone call.</small>
+                    </label>
+                  </>}
+                </fieldset>
+                {!bdDiscussion && <>
                 <label>
                   Status
                   <select
                     name="status"
-                    defaultValue={mandate?.status || "Open"}
+                    defaultValue={mandate?.status === "Discussion" ? "Open" : mandate?.status || "Open"}
                   >
                     {["Open", "Sourcing", "Paused", "Filled", "Cancelled"].map(
                       (value) => (
@@ -356,7 +404,7 @@ export default function CompanyDialog({
                   [
                     "Total positions",
                     "positions",
-                    mandate?.positions ?? 1,
+                    mandate?.positions || 1,
                     1,
                     100000,
                   ],
@@ -422,6 +470,7 @@ export default function CompanyDialog({
                     recruitment activity.
                   </small>
                 </label>
+                </>}
               </>
             );
           })()}

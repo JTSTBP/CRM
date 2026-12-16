@@ -140,7 +140,7 @@ async function dashboard(access, query) {
       )
       .lean(),
     Mandate.aggregate([
-      { $match: { leadId: { $in: leadIds }, status: { $ne: "Cancelled" } } },
+      { $match: { leadId: { $in: leadIds }, status: { $nin: ["Cancelled", "Discussion"] } } },
       {
         $group: {
           _id: "$status",

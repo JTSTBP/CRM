@@ -5,6 +5,7 @@ const rules = require("../services/bdMonitoringRules");
 const reporting = require("../services/companyWorkspaceService");
 const models = require("../models/BDMonitoring");
 const Mandate = require("../models/Mandate");
+const Task = require("../models/Task");
 const Proposal = require("../models/CompanyProposal");
 const User = require("../models/User");
 const Activity = require("../models/LeadActivity");
@@ -318,11 +319,61 @@ router.post(
   ),
 );
 
-async function mandateFields(access, lead, body, session) {
+async function recordConversation(access, lead, mandate, discussion, session) {
+  if (discussion === undefined) return;
+  const contact = lead.points_of_contact.find(person =>
+    String(person._id) === discussion?.pocId &&
+    !["pending", "rejected"].includes(person.approvalStatus));
+  if (!contact) service.fail("Select an approved contact from this company.");
+  const response = boundedText(discussion.response, "contact response", 2000);
+  if (!response) service.fail("Enter what the contact said.");
+  const spokenAt = service.date(discussion.spokenAt, "conversation time");
+  if (spokenAt.getTime() > Date.now()) service.fail("Conversation time cannot be in the future.");
+  const contactName = contact.name || contact.email || contact.phone || "Company contact";
+  const entry = { pocId: contact._id, contactName, spokenAt, response,
+    recordedBy: access.id, recordedByName: access.name };
+  if (discussion.followupAt) {
+    const due = service.date(discussion.followupAt, "follow-up time");
+    if (due.getTime() <= Date.now()) service.fail("Choose a future follow-up time.");
+    const [task] = await Task.create([{
+      lead_id: lead._id, poc_id: contact._id, user_id: mandate.ownerId,
+      createdBy: access.id, due_date: due, type: "Follow-up",
+      title: "Follow up with " + contactName + " - " + mandate.title,
+      description: response,
+    }], { session });
+    entry.taskId = task._id;
+    entry.followupAt = due;
+  }
+  mandate.conversations.push(entry);
+}
+
+// Each event stores the current mandate fields without duplicating its entire history.
+function mandateSnapshot(mandate) {
+  const snapshot = mandate.toObject();
+  delete snapshot.conversations;
+  return snapshot;
+}
+
+async function mandateFields(access, lead, body, session, existing) {
   if (["incomplete", "rejected"].includes(lead.status))
     service.fail("Approve the company before creating hiring mandates.");
   const title = boundedText(body.title, "mandate title", 200);
   if (!title) service.fail("Enter a mandate title.");
+  if (body.discussionOnly === true) {
+    if (!body.conversation) service.fail("Record the client conversation.");
+    const owner = await User.findOne({
+      _id: access.id, role: "BD Executive", status: "Active",
+    }).session(session);
+    if (!owner || ![lead.assignedBy, lead.createdBy, ...lead.assignedTo]
+      .some(id => String(id) === access.id))
+      service.fail("Only an assigned BD executive can record this discussion.", 403);
+    if (existing) {
+      if (String(existing.ownerId) !== access.id)
+        service.fail("Only the responsible executive can update this discussion.", 403);
+      return existing.status === "Discussion" ? { title } : {};
+    }
+    return { title, ownerId: owner._id, status: "Discussion", positions: 0 };
+  }
   if (
     !["Open", "Sourcing", "Paused", "Filled", "Cancelled"].includes(
       body.status,
@@ -358,10 +409,8 @@ async function mandateFields(access, lead, body, session) {
   const owner =
     eligible &&
     (await User.findOne({
-      _id: body.ownerId,
-      status: "Active",
-      role: "BD Executive",
-      ...service.ownerQuery(access, "_id"),
+      $and: [{ _id: body.ownerId, status: "Active", role: "BD Executive" },
+        service.ownerQuery(access, "_id")],
     }).session(session));
   if (!owner)
     service.fail("Select an active executive assigned to this company.");
@@ -392,13 +441,12 @@ router.post(
       "mandate-created",
       async (lead, session) => {
         const fields = await mandateFields(access, lead, req.body, session);
-        const [mandate] = await Mandate.create(
-          [{ ...fields, leadId: lead._id, createdBy: access.id }],
-          { session },
-        );
+        const mandate = new Mandate({ ...fields, leadId: lead._id, createdBy: access.id });
+        await recordConversation(access, lead, mandate, req.body.conversation, session);
+        await mandate.save({ session });
         return {
           message: "Hiring mandate created.",
-          mandate: mandate.toObject(),
+          mandate: mandateSnapshot(mandate),
         };
       },
     ),
@@ -425,13 +473,14 @@ router.patch(
           service.fail("This mandate changed. Refresh before saving.", 409);
         Object.assign(
           mandate,
-          await mandateFields(access, lead, req.body, session),
+          await mandateFields(access, lead, req.body, session, mandate),
         );
+        await recordConversation(access, lead, mandate, req.body.conversation, session);
         mandate.revision += 1;
         await mandate.save({ session });
         return {
           message: "Mandate progress saved.",
-          mandate: mandate.toObject(),
+          mandate: mandateSnapshot(mandate),
         };
       },
     );
