@@ -859,9 +859,34 @@ export default function CompaniesWorkspace() {
               >
                 <ChevronLeft size={16} />
               </button>
-              <span>
-                {data?.page || 1} / {data?.totalPages || 1}
-              </span>
+              <form
+                className="cw-page-jump"
+                key={`${data?.page}-${data?.totalPages}-${loading}`}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!loading && data?.total) {
+                    setPage(Number(new FormData(event.currentTarget).get("page")));
+                  }
+                }}
+              >
+                <label>
+                  Page
+                  <input
+                    name="page"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={data?.totalPages || 1}
+                    step={1}
+                    required
+                    defaultValue={data?.page || 1}
+                    disabled={loading || !data?.total}
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                  of {data?.totalPages || 1}
+                </label>
+                <button type="submit" disabled={loading || !data?.total}>Go</button>
+              </form>
               <button
                 aria-label="Next page"
                 disabled={loading || !data || data.page >= data.totalPages}
