@@ -3,7 +3,7 @@ interface LoginResponse {
     user: { role: string; [key: string]: unknown };
 }
 
-export async function requestLogin(url: string, credentials: { email: string; password: string; loginType: string }, timeoutMs = 60000): Promise<LoginResponse> {
+export async function requestLogin(url: string, credentials: { email: string; password: string; loginType: string }, timeoutMs = 90000): Promise<LoginResponse> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {

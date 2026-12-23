@@ -14,6 +14,15 @@ const Login: React.FC<LoginProps> = ({ type = 'agent' }) => {
         const token = localStorage.getItem('token');
         const userStr = localStorage.getItem('user');
 
+        if (!token || !userStr) {
+            // Start the API while the user fills out the form. Never send credentials here.
+            const controller = new AbortController();
+            const timer = window.setTimeout(() => controller.abort(), 90000);
+            void fetch(API_BASE_URL || '/', {
+                method: 'HEAD', cache: 'no-store', credentials: 'omit', signal: controller.signal,
+            }).catch(() => undefined).finally(() => window.clearTimeout(timer));
+            return () => { window.clearTimeout(timer); controller.abort(); };
+        }
         if (token && userStr) {
             const user = JSON.parse(userStr);
             if (user.role === 'Admin') {
@@ -32,6 +41,7 @@ const Login: React.FC<LoginProps> = ({ type = 'agent' }) => {
     const [password, setPassword] = useState('');
 
     const [loading, setLoading] = useState(false);
+    const [waiting, setWaiting] = useState(false);
     const [loginError, setLoginError] = useState('');
     const [showPassword, setShowPassword] = useState(false);
 
@@ -42,6 +52,7 @@ const Login: React.FC<LoginProps> = ({ type = 'agent' }) => {
         if (loading) return;
         setLoginError('');
         setLoading(true);
+        const waitingTimer = window.setTimeout(() => setWaiting(true), 8000);
 
         try {
             const data = await requestLogin(`${API_BASE_URL}/api/auth/login`, { email, password, loginType: type });
@@ -67,6 +78,8 @@ const Login: React.FC<LoginProps> = ({ type = 'agent' }) => {
             setLoginError(message);
             toast.error(message);
         } finally {
+            window.clearTimeout(waitingTimer);
+            setWaiting(false);
             setLoading(false);
         }
     };
@@ -113,6 +126,7 @@ const Login: React.FC<LoginProps> = ({ type = 'agent' }) => {
                             <div className="login-form-heading"><h2 id="signin-title">Sign in</h2><span>{isAdmin ? 'Admin Portal' : 'App Portal'}</span></div>
                             <p className="login-form-description">{isAdmin ? 'Enter your admin credentials to continue' : 'Sign in to your agent account'}</p>
                             <form onSubmit={handleSubmit} className="login-form">
+                                {waiting && <p role="status">Waiting for the CRM server. Please keep this page open.</p>}
                                 {loginError && <p role="alert" style={{ color: '#b42318', background: '#fff1f0', padding: '12px', borderRadius: '8px' }}>{loginError}</p>}
                                 <div className="login-field">
                                     <label htmlFor="email">Email</label>

@@ -23,6 +23,43 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage: storage });
 
+async function closePreviousSessions(userId, today) {
+    // Auto-logout previous days' active sessions
+    try {
+        const previousAttendances = await Attendance.find({
+            user_id: userId,
+            date: { $lt: today },
+            sessions: { $elemMatch: { $or: [
+                { isActive: true }, { logoutTime: { $in: [null, ""] } }
+            ] } }
+        });
+
+        for (let att of previousAttendances) {
+            let updated = false;
+            att.sessions.forEach(s => {
+                if (s.isActive || !s.logoutTime) {
+                    s.isActive = false;
+                    if (!s.logoutTime) {
+                        // Default to 18:30:00 (standard logout time) if loginTime is earlier.
+                        // Otherwise default to 23:59:59.
+                        if (s.loginTime && s.loginTime < "18:30:00") {
+                            s.logoutTime = "18:30:00";
+                        } else {
+                            s.logoutTime = "23:59:59";
+                        }
+                    }
+                    updated = true;
+                }
+            });
+            if (updated) {
+                await att.save(); // Triggers pre-save hook to recalculate duration & status
+            }
+        }
+    } catch (prevErr) {
+        console.error('Error auto-logging out previous sessions:', prevErr);
+    }
+}
+
 // @route   POST /api/auth/login
 // @desc    Authenticate user & get token
 // @access  Public
@@ -30,9 +67,13 @@ router.post('/login', async (req, res) => {
     const { email, password, loginType } = req.body;
 
     try {
-        // Check for user
+        if (typeof email !== "string" || !email.trim() || email.length > 320 ||
+            typeof password !== "string" || !password) {
+            return res.status(400).json({ message: "Enter your email and password." });
+        }
+        const literalEmail = email.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const user = await User.findOne({
-            email: { $regex: new RegExp(`^${email.trim()}$`, 'i') }
+            email: { $regex: new RegExp(`^${literalEmail}$`, 'i') }
         });
 
         if (!user) {
@@ -91,38 +132,6 @@ router.post('/login', async (req, res) => {
             const today = new Date();
             today.setHours(0, 0, 0, 0);
 
-            // Auto-logout previous days' active sessions
-            try {
-                const previousAttendances = await Attendance.find({
-                    user_id: user.id,
-                    date: { $lt: today }
-                });
-
-                for (let att of previousAttendances) {
-                    let updated = false;
-                    att.sessions.forEach(s => {
-                        if (s.isActive || !s.logoutTime) {
-                            s.isActive = false;
-                            if (!s.logoutTime) {
-                                // Default to 18:30:00 (standard logout time) if loginTime is earlier.
-                                // Otherwise default to 23:59:59.
-                                if (s.loginTime && s.loginTime < "18:30:00") {
-                                    s.logoutTime = "18:30:00";
-                                } else {
-                                    s.logoutTime = "23:59:59";
-                                }
-                            }
-                            updated = true;
-                        }
-                    });
-                    if (updated) {
-                        await att.save(); // Triggers pre-save hook to recalculate duration & status
-                    }
-                }
-            } catch (prevErr) {
-                console.error('Error auto-logging out previous sessions:', prevErr);
-            }
-
             const getFormattedTime = () => {
                 const now = new Date();
                 return now.toTimeString().split(' ')[0];
@@ -154,7 +163,10 @@ router.post('/login', async (req, res) => {
                     });
                 }
             }
-            await attendance.save();
+            // Keep today's session durable before login succeeds. Historical cleanup
+            // is best effort and must not hold up the login response.
+            if (attendance.isNew || attendance.isModified()) await attendance.save();
+            res.once('finish', () => { void closePreviousSessions(user.id, today); });
         }
 
         res.json({
