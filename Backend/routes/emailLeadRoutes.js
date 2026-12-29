@@ -1350,7 +1350,7 @@ router.get('/smtp-diagnostics', auth, async (req, res) => {
     if (!['Admin', 'Manager', 'BD Executive'].includes(req.user.role)) {
       return res.status(403).json({ message: 'Access denied.' });
     }
-    const sendingUser = await User.findById(req.user.id).select('appPassword email name').lean();
+    const sendingUser = await User.findById(req.user.id).select('email name +appPassword').lean();
     if (!sendingUser) return res.status(404).json({ message: 'User not found.' });
     const envStatus = {
       NODE_ENV: process.env.NODE_ENV || null,
@@ -1510,7 +1510,7 @@ router.post('/send-mails', auth, async (req, res) => {
     }
      
     stepStartedAt = Date.now();
-    const sendingUser = await User.findById(req.user.id).select('appPassword email name');
+    const sendingUser = await User.findById(req.user.id).select('email name +appPassword');
     markStep('find_sending_user', stepStartedAt, {
       senderEmail: sendingUser?.email || null,
       hasAppPassword: Boolean(sendingUser?.appPassword)

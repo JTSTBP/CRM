@@ -19,6 +19,7 @@ const taskSchema = new mongoose.Schema({
 });
 
 addTaskAudit(taskSchema);
+taskSchema.index({ lead_id: 1, completed: 1, due_date: 1 });
 taskSchema.index({ monitoringKey: 1 }, { unique: true, sparse: true });
 taskSchema.index({ user_id: 1, completed: 1, due_date: 1 });
 

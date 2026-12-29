@@ -1,0 +1,23 @@
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const ts = require("typescript");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const source = fs.readFileSync(require("node:path").join(__dirname,"../src/sessionUser.ts"),"utf8");
+const js = ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+test("clean old profiles and prevent credentials from being stored again",()=>{
+  const values=new Map();
+  const localStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  const api={};
+  vm.runInNewContext(js,{localStorage,exports:api});
+  values.set("user",JSON.stringify({role:"Admin",appPassword:"fixture",password:"hash"}));
+  values.set("token","fixture");
+  api.cleanStoredUser();
+  assert.deepEqual(JSON.parse(values.get("user")),{role:"Admin"});
+  assert.equal(values.get("token"),"fixture");
+  api.storeSessionUser({role:"Manager",appPassword:"fixture"});
+  assert.deepEqual(JSON.parse(values.get("user")),{role:"Manager"});
+  values.set("user","invalid");
+  api.cleanStoredUser();
+  assert.equal(values.has("token"),false);
+});

@@ -1,3 +1,4 @@
+import { storeSessionUser } from '../../sessionUser';
 import React, { useState, useEffect } from 'react';
 import { Mail, Lock, ArrowRight, Eye, EyeOff, Users, Building2, Phone, ShieldCheck, LoaderCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -59,7 +60,7 @@ const Login: React.FC<LoginProps> = ({ type = 'agent' }) => {
 
             // Success
             localStorage.setItem('token', data.token);
-            localStorage.setItem('user', JSON.stringify(data.user));
+            storeSessionUser(data.user);
             localStorage.setItem('loginDate', new Date().toDateString());
 
 

@@ -12,6 +12,7 @@ const CallActivitySchema = new mongoose.Schema({
     bdRecorded: { type: Boolean },
 });
 
+CallActivitySchema.index({ leadId: 1, timestamp: -1 });
 CallActivitySchema.index({ userId: 1, timestamp: -1 });
 CallActivitySchema.index({ timestamp: -1, stage: 1 });
 CallActivitySchema.index({ bdRecorded: 1, timestamp: -1 });

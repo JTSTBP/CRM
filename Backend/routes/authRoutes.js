@@ -64,47 +64,31 @@ async function closePreviousSessions(userId, today) {
 // @desc    Authenticate user & get token
 // @access  Public
 router.post('/login', async (req, res) => {
-    const { email, password, loginType } = req.body;
+    res.set('Cache-Control', 'no-store');
+    const { email, password, loginType } = req.body || {};
 
     try {
         if (typeof email !== "string" || !email.trim() || email.length > 320 ||
             typeof password !== "string" || !password) {
             return res.status(400).json({ message: "Enter your email and password." });
         }
-        const literalEmail = email.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const user = await User.findOne({
-            email: { $regex: new RegExp(`^${literalEmail}$`, 'i') }
-        });
-
-        if (!user) {
-            return res.status(401).json({ message: 'User not found' });
+        const user = await User.findOne(
+            { email: email.trim().toLowerCase() }, '+password', { maxTimeMS: 5000 }
+        );
+        if (!user || !(await user.comparePassword(password))) {
+            return res.status(401).json({ message: 'Invalid credentials' });
         }
-
-        // Role-based restrictions
-        if (loginType === 'admin') {
-            if (user.role !== 'Admin') {
-                return res.status(403).json({ message: 'Access denied. Use agent login.' });
-            }
-        } else if (loginType === 'agent') {
-            if (user.role === 'Admin') {
-                return res.status(403).json({ message: 'Admins must use admin login.' });
-            }
-            if (user.role !== 'Manager' && user.role !== 'BD Executive') {
-                return res.status(403).json({ message: 'Unauthorized role.' });
-            }
-        } else {
-            return res.status(400).json({ message: 'Invalid login type.' });
-        }
-
-        // Check if user is active
         if (user.status !== 'Active') {
             return res.status(403).json({ message: 'Account is inactive' });
         }
-
-        // Validate password
-        const isMatch = await user.comparePassword(password);
-        if (!isMatch) {
-            return res.status(401).json({ message: 'Invalid credentials' });
+        if (loginType === 'admin' && user.role !== 'Admin') {
+            return res.status(403).json({ message: 'Please use agent login.' });
+        }
+        if (loginType === 'agent' && !['Manager', 'BD Executive'].includes(user.role)) {
+            return res.status(403).json({ message: 'Please use admin login.' });
+        }
+        if (!['agent', 'admin'].includes(loginType)) {
+            return res.status(400).json({ message: 'Invalid login type.' });
         }
 
         // Create JWT Payload
@@ -181,7 +165,6 @@ router.post('/login', async (req, res) => {
                 personal_email: user.personal_email,
                 date_of_joining: user.date_of_joining,
                 dob: user.dob,
-                appPassword: user.appPassword,
                 profile_photo: user.profile_photo,
                 createdAt: user.created_at,
                 updatedAt: user.updated_at,
@@ -189,8 +172,11 @@ router.post('/login', async (req, res) => {
             }
         });
     } catch (err) {
-        console.error('Login error:', err);
-        res.status(500).json({ message: 'Server Error', error: err.message });
+        console.error('Login failed', err.name, err.code);
+        if (err.code === 50 || /Mongo(Network|ServerSelection|WaitQueue)|MongooseServerSelection/.test(err.name)) {
+            return res.status(503).json({ message: 'CRM database temporarily unavailable. Please try again shortly.' });
+        }
+        res.status(500).json({ message: 'Server Error' });
     }
 });
 
@@ -249,7 +235,6 @@ router.put('/profile', auth, upload.single('profile_photo'), async (req, res) =>
             phone: user.phone,
             personal_email: user.personal_email,
             dob: user.dob,
-            appPassword: user.appPassword,
             profile_photo: user.profile_photo,
             createdAt: user.created_at,
             updatedAt: user.updated_at,
@@ -257,7 +242,7 @@ router.put('/profile', auth, upload.single('profile_photo'), async (req, res) =>
         });
     } catch (err) {
         console.error('Profile update error:', err);
-        res.status(500).json({ message: 'Server Error', error: err.message });
+        res.status(500).json({ message: 'Server Error' });
     }
 });
 
@@ -268,13 +253,13 @@ router.put('/profile', auth, upload.single('profile_photo'), async (req, res) =>
 // @route   GET /api/auth/bd-executives
 // @desc    Get active BD Executives for external apps (ATS, etc.)
 // @access  Public
-router.get('/bd-executives', async (req, res) => {
+router.get('/bd-executives', auth, async (req, res) => {
     try {
         const bdExecs = await User.find({ role: 'BD Executive' }, 'name email phone role status').sort({ name: 1 });
         res.json(bdExecs);
     } catch (err) {
         console.error('Fetch BD executives error:', err);
-        res.status(500).json({ message: 'Server Error', error: err.message });
+        res.status(500).json({ message: 'Server Error' });
     }
 });
 
@@ -288,7 +273,7 @@ router.get('/users/list', auth, async (req, res) => {
         res.json(users);
     } catch (err) {
         console.error('Fetch user list error:', err);
-        res.status(500).json({ message: 'Server Error', error: err.message });
+        res.status(500).json({ message: 'Server Error' });
     }
 });
 
@@ -308,7 +293,7 @@ router.get('/users', auth, async (req, res) => {
         res.json(users);
     } catch (err) {
         console.error('Fetch users error:', err);
-        res.status(500).json({ message: 'Server Error', error: err.message });
+        res.status(500).json({ message: 'Server Error' });
     }
 });
 
@@ -363,7 +348,7 @@ router.post('/users', auth, async (req, res) => {
         });
     } catch (err) {
         console.error('Add user error:', err);
-        res.status(500).json({ message: 'Server Error', error: err.message });
+        res.status(500).json({ message: 'Server Error' });
     }
 });
 
@@ -421,7 +406,7 @@ router.put('/users/:id', auth, async (req, res) => {
         });
     } catch (err) {
         console.error('Update user error:', err);
-        res.status(500).json({ message: 'Server Error', error: err.message });
+        res.status(500).json({ message: 'Server Error' });
     }
 });
 
@@ -444,7 +429,7 @@ router.delete('/users/:id', auth, async (req, res) => {
         res.json({ message: 'User deleted successfully' });
     } catch (err) {
         console.error('Delete user error:', err);
-        res.status(500).json({ message: 'Server Error', error: err.message });
+        res.status(500).json({ message: 'Server Error' });
     }
 });
 
@@ -466,7 +451,7 @@ router.patch('/users/:id/status', auth, async (req, res) => {
         res.json({ id: user.id, status: user.status });
     } catch (err) {
         console.error('Status toggle error:', err);
-        res.status(500).json({ message: 'Server Error', error: err.message });
+        res.status(500).json({ message: 'Server Error' });
     }
 });
 

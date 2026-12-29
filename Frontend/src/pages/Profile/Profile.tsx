@@ -1,5 +1,6 @@
+import { storeSessionUser } from '../../sessionUser';
 import React, { useRef } from 'react';
-import { User, Mail, Phone, Shield, Calendar, Lock, Clock, Camera, Trash2 } from 'lucide-react';
+import { User, Mail, Phone, Shield, Calendar, Clock, Camera, Trash2 } from 'lucide-react';
 import { API_BASE_URL } from '../../config';
 import toast from 'react-hot-toast';
 
@@ -40,7 +41,6 @@ const Profile: React.FC = () => {
         { icon: <Phone size={18} />, label: 'Phone Number', value: user?.phone || 'Not provided', name: 'phone' },
         { icon: <Calendar size={18} />, label: 'Date of Birth', value: user?.dob ? new Date(user.dob).toLocaleDateString() : 'Not provided', name: 'dob', type: 'date' },
         { icon: <Calendar size={18} />, label: 'Date of Joining', value: user?.date_of_joining ? new Date(user.date_of_joining).toLocaleDateString() : 'Not provided', readonly: true },
-        { icon: <Lock size={18} />, label: 'App Password', value: user?.appPassword || 'None set', readonly: true },
         { icon: <Calendar size={18} />, label: 'System Created On', value: (user?.createdAt || user?.created_at) ? new Date(user?.createdAt || user?.created_at).toLocaleDateString() : 'N/A', readonly: true },
         { icon: <Clock size={18} />, label: 'Last Login', value: user?.lastLogin ? new Date(user.lastLogin).toLocaleString() : 'N/A', readonly: true },
     ];
@@ -75,7 +75,7 @@ const Profile: React.FC = () => {
             }
 
             // Update local storage and state
-            localStorage.setItem('user', JSON.stringify(data));
+            storeSessionUser(data);
             setUser(data);
             toast.success('Profile updated successfully');
             setIsEditing(false);

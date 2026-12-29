@@ -82,6 +82,8 @@ const PORT = process.env.PORT || 5000;
 
 
 const allowedOrigins = [
+  "https://jtcrm.in",
+  "https://www.jtcrm.in",
   "https://jobsterritory-crm-frontend.onrender.com",
   "http://localhost:5173",
   process.env.FRONTEND_URL,
@@ -95,7 +97,7 @@ const corsOptions = {
     }
 
     console.error("CORS blocked origin:", origin);
-    return callback(new Error("Origin not allowed by CORS"));
+    return callback(Object.assign(new Error("Origin not allowed by CORS"), { status: 403 }));
   },
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: [
@@ -103,33 +105,18 @@ const corsOptions = {
     "Authorization",
     "x-auth-token",
   ],
+  maxAge: 600,
   optionsSuccessStatus: 204,
 };
 
 app.use(cors(corsOptions));
 app.use(express.json());
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-
-      console.error("CORS blocked origin:", origin);
-      return callback(null, false);
-    },
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-      "x-auth-token",
-    ],
-    optionsSuccessStatus: 204,
-  })
+// Never serialize credential fields, including nested MongoDB aggregation results.
+app.set("json replacer", (key, value) =>
+  key === "password" || key === "appPassword" ? undefined : value
 );
-
-app.use(express.json());
+app.get("/healthz", require("./services/readiness")(mongoose.connection));
 
 // ==================== ROUTES ====================
 
@@ -194,6 +181,7 @@ mongoose.set("strictQuery", false);
 
 const startServer = async () => {
   try {
+    if (!process.env.JWT_SECRET) throw new Error("JWT_SECRET is not configured");
     if (!process.env.MONGO_URI) {
       throw new Error("MONGO_URI is not configured");
     }

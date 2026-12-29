@@ -15,6 +15,7 @@ const userSchema = new mongoose.Schema({
         lowercase: true
     },
     password: {
+        select: false,
         type: String,
         required: true
     },
@@ -46,6 +47,7 @@ const userSchema = new mongoose.Schema({
         default: null
     },
     appPassword: {
+        select: false,
         type: String,
         trim: true,
         default: null
@@ -91,6 +93,13 @@ const userSchema = new mongoose.Schema({
         updatedAt: 'updated_at'
     }
 });
+
+// Also protect newly created documents and explicit server-side credential queries.
+userSchema.set('toJSON', { transform(_doc, result) {
+    delete result.password;
+    delete result.appPassword;
+    return result;
+} });
 
 // Hash password before saving
 userSchema.pre('save', async function () {
