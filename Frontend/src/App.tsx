@@ -1,3 +1,4 @@
+import Management from "./components/management/Management"
 import Intelligence from "./components/intelligence/Intelligence"
 import BDCalendar from "./components/productivity/Calendar"
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
@@ -71,6 +72,7 @@ function App() {
             <Route path="add-lead" element={<AddLeadTab />} />
             <Route path="contacts" element={<Contacts />} />
             <Route path="contacts/:id" element={<ContactDetail />} />
+            <Route path="management" element={<Management />} />
             <Route path="intelligence" element={<Intelligence />} />
             <Route path="reports" element={<ManagerReports />} />
             <Route path="profile" element={<Profile />} />
@@ -89,6 +91,7 @@ function App() {
             <Route path="contacts" element={<Contacts />} />
             <Route path="contacts/:id" element={<ContactDetail />} />
             <Route path="attendance" element={<Attendance />} />
+            <Route path="management" element={<Management />} />
             <Route path="intelligence" element={<Intelligence />} />
             <Route path="reports" element={<AdminReports />} />
             <Route path="bd-daily-reports" element={<BDDailyReports />} />

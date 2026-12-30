@@ -371,7 +371,8 @@ export default function ExecutiveDashboard() {
           >
             + Executive Directive
           </button>
-          <button onClick={() => setExportOpen(true)}>
+          <Link to="/admin/management" className="rounded-lg bg-blue-600 text-white px-3 py-2 text-sm font-semibold">Management</Link>
+            <button onClick={() => setExportOpen(true)}>
             <Download size={14} /> Export Board Report
           </button>
         </div>

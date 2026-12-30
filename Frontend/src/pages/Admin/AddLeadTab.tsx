@@ -1,3 +1,4 @@
+import {useSearchParams as useApprovalParams} from "react-router-dom";
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Search, Funnel, Plus, CheckCircle, AlertCircle, Globe, RefreshCw, Edit2, Trash2, XCircle, ChevronDown, ChevronUp, Mail } from 'lucide-react';
 import { API_BASE_URL } from '../../config';
@@ -36,16 +37,17 @@ interface Lead {
 const AddLeadTab: React.FC = () => {
     const [incompleteLeads, setIncompleteLeads] = useState<Lead[]>([]);
     const [fetching, setFetching] = useState(false);
-    const [searchTerm, setSearchTerm] = useState('');
+    const [approvalParams] = useApprovalParams();
+    const [searchTerm, setSearchTerm] = useState(() => approvalParams.get("company") || "");
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
     const [isPocOnlyMode, setIsPocOnlyMode] = useState(false);
     const [isCheckModalOpen, setIsCheckModalOpen] = useState(false);
     const [checkUrl, setCheckUrl] = useState('');
     const [checking, setChecking] = useState(false);
-    const [activeTab, setActiveTab] = useState<'leads' | 'pocs'>('leads');
+    const [activeTab, setActiveTab] = useState<'leads' | 'pocs'>(()=>approvalParams.get('tab')==='pocs'?'pocs':'leads');
     const [showDuplicates, setShowDuplicates] = useState(false);
-    const [showRejected, setShowRejected] = useState(false);
+    const [showRejected, setShowRejected] = useState(()=>approvalParams.get('status')==='Rejected');
     const [duplicateData, setDuplicateData] = useState<{ company_name: string; website_url: string } | null>(null);
     const [mergeModalLeadId, setMergeModalLeadId] = useState<string | null>(null);
 // Assignee column filter state
@@ -93,7 +95,7 @@ const [assigneeSearch, setAssigneeSearch] = useState('');
             params.append('limit', limit.toString());
             params.append('page', page.toString());
             if (showDuplicates) params.append('isDuplicate', 'true');
-            if (searchQuery) params.append('search', searchQuery);
+            if (searchQuery) params.append('search', searchQuery.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&'));
 
             const response = await fetch(`${API_BASE_URL}/api/leads?${params.toString()}`, {
                 headers: { 'x-auth-token': token || '' }
@@ -118,7 +120,7 @@ const [assigneeSearch, setAssigneeSearch] = useState('');
             params.append('status', 'rejected');
             params.append('limit', limit.toString());
             params.append('page', page.toString());
-            if (searchQuery) params.append('search', searchQuery);
+            if (searchQuery) params.append('search', searchQuery.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&'));
 
             const response = await fetch(`${API_BASE_URL}/api/leads?${params.toString()}`, {
                 headers: { 'x-auth-token': token || '' }
@@ -142,7 +144,7 @@ const [assigneeSearch, setAssigneeSearch] = useState('');
             params.append('approvalStatus', 'pending');
             params.append('limit', '10');
             params.append('page', page.toString());
-            if (searchQuery) params.append('search', searchQuery);
+            if (searchQuery) params.append('search', searchQuery.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&'));
 
             const response = await fetch(`${API_BASE_URL}/api/leads/approval-pocs?${params.toString()}`, {
                 headers: { 'x-auth-token': token || '' }
@@ -167,7 +169,7 @@ const [assigneeSearch, setAssigneeSearch] = useState('');
             params.append('approvalStatus', 'rejected');
             params.append('limit', '10');
             params.append('page', page.toString());
-            if (searchQuery) params.append('search', searchQuery);
+            if (searchQuery) params.append('search', searchQuery.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&'));
 
             const response = await fetch(`${API_BASE_URL}/api/leads/approval-pocs?${params.toString()}`, {
                 headers: { 'x-auth-token': token || '' }
@@ -241,29 +243,6 @@ const [assigneeSearch, setAssigneeSearch] = useState('');
             fetchRejectedPocs(searchTerm, rejectedPage);
         }
     }, [searchTerm, rejectedPage, activeTab, fetchRejectedLeads, fetchRejectedPocs]);
-
-    useEffect(() => { 
-        if (activeTab === 'leads') {
-            fetchIncompleteLeads(); 
-            fetchRejectedLeads(); 
-        } else {
-            fetchPendingPocs();
-            fetchRejectedPocs();
-        }
-    }, [activeTab, fetchIncompleteLeads, fetchRejectedLeads, fetchPendingPocs, fetchRejectedPocs]);
-
-    useEffect(() => {
-        const timer = setTimeout(() => { 
-            if (activeTab === 'leads') {
-                fetchIncompleteLeads(searchTerm, 1); 
-                fetchRejectedLeads(searchTerm, 1); 
-            } else {
-                fetchPendingPocs(searchTerm, 1);
-                fetchRejectedPocs(searchTerm, 1);
-            }
-        }, 500);
-        return () => clearTimeout(timer);
-    }, [searchTerm, activeTab, fetchIncompleteLeads, fetchRejectedLeads, fetchPendingPocs, fetchRejectedPocs]);
 
     const handleApprove = async (id: string) => {
         const lead = incompleteLeads.find(l => l._id === id);
@@ -762,7 +741,7 @@ const renderRow = (item: any, isRejected = false) => (
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
                         <div className="relative w-full sm:w-80 group">
                             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-[#0ea5e9] transition-colors" size={17} />
-                            <input type="text" placeholder="Search by URL or Company..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full bg-white border border-slate-200 rounded-2xl py-3 pl-12 pr-4 text-xs font-bold focus:outline-none focus:ring-8 focus:ring-[#0ea5e9]/5 focus:border-[#0ea5e9] transition-all shadow-sm" />
+                            <input type="text" placeholder="Search by URL or Company..." value={searchTerm} onChange={(e) => {setCurrentPage(1);setRejectedPage(1);setSearchTerm(e.target.value)}} className="w-full bg-white border border-slate-200 rounded-2xl py-3 pl-12 pr-4 text-xs font-bold focus:outline-none focus:ring-8 focus:ring-[#0ea5e9]/5 focus:border-[#0ea5e9] transition-all shadow-sm" />
                         </div>
                         <button onClick={() => activeTab === 'leads' ? fetchIncompleteLeads(searchTerm, currentPage) : fetchPendingPocs(searchTerm, currentPage)} className="p-3 bg-white border border-slate-200 rounded-2xl text-slate-400 hover:text-[#0ea5e9] hover:bg-sky-50 transition-all shadow-sm">
                             <RefreshCw size={20} className={fetching ? 'animate-spin text-[#0ea5e9]' : ''} />

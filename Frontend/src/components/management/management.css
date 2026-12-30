@@ -1,0 +1,33 @@
+.mg h2 {
+  margin-top: 16px;
+}
+.mg h2:first-child {
+  margin-top: 0;
+}
+.mg textarea {
+  display: block;
+  min-height: 64px;
+  border: 1px solid #d9e2f3;
+  padding: 8px;
+  border-radius: 7px;
+  max-width: 100%;
+  font-weight: 400;
+}
+.mg .mg-wrap {
+  display: block;
+  white-space: normal;
+  min-width: 190px;
+  max-width: 420px;
+}
+.mg section,
+.mg .mg-wrap {
+  overflow-wrap: anywhere;
+}
+.mg [role="status"] {
+  color: #097451;
+}
+.mg input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #2563eb;
+}

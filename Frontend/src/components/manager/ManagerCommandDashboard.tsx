@@ -521,6 +521,7 @@ export default function ManagerCommandDashboard() {
             >
               <Plus size={16} /> Assign Task
             </button>
+            <Link to="/manager/management" className="rounded-lg bg-blue-600 text-white px-3 py-2 text-sm font-semibold">Management</Link>
             <button onClick={report}>
               <Download size={15} /> Export Team Report
             </button>

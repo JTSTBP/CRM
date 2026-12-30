@@ -30,6 +30,10 @@ const handle = (fn) => async (req, res) => {
     });
   }
 };
+const management=require("../services/management")
+router.get("/management",handle(management.summary))
+router.get("/management/audit",handle(management.audit))
+router.post("/management/coaching",handle(management.coaching))
 router.get(
   "/manager/dashboard",
   handle((req, access) => reporting.dashboard(access, req.query)),
@@ -94,6 +98,10 @@ router.post(
           states.some((state) => !active(state.ownerId))
         )
           service.fail("Contact is outside your active team.", 404);
+        if(kind==="reassign" && body.expectedOwner && states.some(state=>
+          state.resolvedAt || String(state.ownerId)!==body.expectedOwner ||
+          (state.revision||0)!==body.revisions?.[String(state._id)]))
+          service.fail("Contact assignments changed. Refresh and select again.",409)
         for (const state of states) {
           const lead = await service.accessibleLead(
             access,

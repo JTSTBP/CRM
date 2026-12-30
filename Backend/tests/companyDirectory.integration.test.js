@@ -514,3 +514,29 @@ test("BI distinguishes current pipeline from historical results and enforces tea
  assert.equal(old.data.pipeline.length,2)
  assert.equal(old.data.current.proposals,0)
 });
+
+test("management protects team data, transfers monitored work and audits reviews",{skip:!enabled},async()=>{
+ const root="/bd-workspace/management"
+ const user=await User.create({name:"Available executive",role:"BD Executive",reporter:manager._id,email:"available@test.invalid",password:"test-only"})
+ const lead=await Lead.create({company_name:"Management test",assignedBy:bd._id,points_of_contact:[{name:"Contact"},{name:"Review me",approvalStatus:"pending"}]})
+ const s=await models.ContactState.create({leadId:lead._id,pocId:lead.points_of_contact[0]._id,ownerId:bd._id})
+ const task=await Task.create({user_id:bd._id,lead_id:lead._id,poc_id:s.pocId,title:"Follow-up",monitoringKey:"bd:"+s.id,due_date:new Date()})
+ assert.equal((await api(bd,root)).status,403)
+ const {data}=await api(manager,root)
+ assert.ok(data.approvals.some(r=>r.name==="Review me"))
+ assert.ok(!data.roster.some(u=>u.id===outsider.id))
+ assert.ok(data.contacts.some(c=>c.id===s.id))
+ const move=(revision)=>api(manager,"/bd-workspace/manager/action","POST",{kind:"reassign",stateIds:[s.id],expectedOwner:bd.id,revisions:{[s.id]:revision},ownerId:user.id,reason:"Test transfer",requestId:requestId()})
+ assert.equal((await move(3)).status,409)
+ assert.equal((await move(0)).status,200)
+ assert.equal(String((await Task.findById(task._id)).user_id),user.id)
+ const post=body=>api(manager,root+"/coaching","POST",{goal:"Improve follow-up",notes:"Agree daily plan",due:data.today,requestId:requestId(),...body})
+ assert.equal((await post({ownerId:outsider.id})).status,403)
+ const saved=await post({ownerId:bd.id})
+ assert.equal(saved.status,200)
+ const close={reviewId:saved.data.id,outcome:"Completed"}
+ assert.equal((await post(close)).status,200)
+ assert.equal((await post(close)).status,409)
+ assert.equal((await api(manager,root+"/audit?kind=coaching-")).data.total,2)
+ assert.equal((await api(bd,root+"/audit")).status,403)
+});
