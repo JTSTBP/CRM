@@ -1,0 +1,142 @@
+.pd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: #233451;
+  margin: 7px 0;
+}
+.pd :is(button, select, input),
+.pd.tools > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #dbe4f5;
+  border-radius: 7px;
+  background: #fff;
+  padding: 7px 11px;
+  color: #204274;
+  max-width: 100%;
+  font: inherit;
+  line-height: 1.35;
+}
+.pd button:hover,
+.pd.tools > a:hover,
+.pd .chosen {
+  background: #eaf1ff;
+  color: #134ac8;
+}
+.pd button:disabled {
+  opacity: 0.55;
+}
+.pd strong,
+.pd-calendar strong {
+  color: #b91c1c;
+}
+.pd.tools {
+  margin: 0;
+  flex-wrap: nowrap;
+}
+.pd.tools dialog {
+  margin: auto;
+  width: min(620px, 95vw);
+  max-height: 75dvh;
+  padding: 16px;
+  border: 1px solid #dee7fa;
+  border-radius: 15px;
+  box-shadow: 0 14px 50px #11204733;
+  color: #344766;
+  background: white;
+}
+.pd.tools dialog::backdrop {
+  background: #12234170;
+}
+.pd.tools dialog input {
+  flex: 1;
+  min-width: 120px;
+}
+.pd.tools .result {
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  margin: 3px 0;
+}
+.pd.tools .result b,
+.pd-calendar a {
+  color: #1456d9;
+}
+.pd-calendar {
+  padding: clamp(10px, 2vw, 28px);
+  color: #112340;
+  background: #f6f9ff;
+  min-height: 85vh;
+}
+.pd-calendar h1 {
+  font-size: 24px;
+  font-weight: 750;
+}
+.pd-calendar h2 {
+  font-size: 17px;
+  font-weight: 650;
+  margin: 18px 0;
+}
+.pd-calendar article {
+  padding: 14px;
+  background: white;
+  border: 1px solid #dbe4f5;
+  border-radius: 10px;
+}
+.pd-calendar article > div {
+  flex: 1;
+  min-width: 150px;
+  overflow-wrap: anywhere;
+}
+.pd-calendar h3 {
+  font-weight: 700;
+  font-size: 15px;
+}
+.pd-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(100px, 1fr));
+  overflow: auto;
+  gap: 5px;
+  margin-top: 15px;
+}
+.pd-grid button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: white;
+  border: 1px solid #dbe4f5;
+  text-align: left;
+  border-radius: 8px;
+  padding: 9px;
+  min-height: 100px;
+  font-size: 12px;
+}
+.pd-grid button[aria-pressed="true"] {
+  background: #e4edff;
+  border-color: #2563eb;
+}
+.pd-grid small {
+  background: #eef3ff;
+  color: #194ebe;
+  padding: 3px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  width: 100%;
+}
+@media (max-width: 1150px) {
+  .pd.tools > button span,
+  .pd.tools > a span {
+    display: none;
+  }
+  .pd.tools :is(button, a) {
+    padding: 6px;
+  }
+}

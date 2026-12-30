@@ -661,6 +661,7 @@ router.get('/pocs', auth, async (req, res) => {
             { $match: { "points_of_contact.approvalStatus": { $nin: ['pending', 'rejected'] } } }
         );
 
+        if(req.query.tag) pipeline.push({$match:{"points_of_contact.tags":String(req.query.tag).trim().toLowerCase()}});
         if (pocStage) {
             pipeline.push({ $match: { "points_of_contact.stage": pocStage } });
         }
@@ -683,6 +684,8 @@ router.get('/pocs', auth, async (req, res) => {
                     $or: [
                         { company_name: { $regex: search, $options: 'i' } },
                         { "points_of_contact.name": { $regex: search, $options: 'i' } },
+                        { "points_of_contact.email": { $regex: search, $options: "i" } },
+                        { "points_of_contact.tags": { $regex: search, $options: "i" } },
                         { "points_of_contact.phone": { $regex: search, $options: 'i' } },
                         { "assignedUser.name": { $regex: search, $options: 'i' } }
                     ]
@@ -721,6 +724,7 @@ router.get('/pocs', auth, async (req, res) => {
                                     as: "p",
                                     in: {
                                         poc_id: "$$p._id",
+                                        tags: "$$p.tags",
                                         name: "$$p.name",
                                         designation: "$$p.designation",
                                         contact: "$$p.phone",
@@ -765,6 +769,7 @@ router.get('/pocs', auth, async (req, res) => {
 
                 return {
                     poc_id: poc.poc_id,
+                    tags: poc.tags || [],
                     name: poc.name,
                     designation: poc.designation,
                     contact: poc.contact,

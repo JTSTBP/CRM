@@ -1,17 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { WorkspaceTools } from "../productivity/Tools"
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, Calendar, Menu, Search } from "lucide-react";
-import { API_BASE_URL } from "../../config";
+import { Bell, Calendar, Menu } from "lucide-react";
+
 import { workspaceApi } from "../bd/workspaceApi";
 
 export default function BDHeader({ onMenuClick }: { onMenuClick: () => void }) {
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const navigate = useNavigate();
-  const input = useRef<HTMLInputElement>(null);
-  const [search, setSearch] = useState("");
-  const [companies, setCompanies] = useState<
-    { _id: string; company_name?: string; website_url?: string }[]
-  >([]);
   const [unread, setUnread] = useState(0);
   const [date, setDate] = useState(new Date());
   useEffect(() => {
@@ -32,55 +28,8 @@ export default function BDHeader({ onMenuClick }: { onMenuClick: () => void }) {
     }
     void update();
     const timer = setInterval(update, 60000);
-    const shortcut = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (
-        event.key === "/" &&
-        !["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) &&
-        !target.isContentEditable
-      ) {
-        event.preventDefault();
-        input.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", shortcut);
-    return () => {
-      controller.abort();
-      clearInterval(timer);
-      window.removeEventListener("keydown", shortcut);
-    };
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    if (search.trim().length < 2) {
-      setCompanies([]);
-      return;
-    }
-    const timer = setTimeout(async () => {
-      const response = await fetch(
-        `${API_BASE_URL}/api/leads?limit=6&search=${encodeURIComponent(search)}`,
-        {
-          signal: controller.signal,
-          headers: { "x-auth-token": localStorage.getItem("token") || "" },
-        },
-      ).catch(() => null);
-      if (response?.ok) {
-        const data = await response.json();
-        if (!controller.signal.aborted) setCompanies(data.leads || []);
-      }
-    }, 300);
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [search]);
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    navigate(
-      `/bd/dashboard?search=${encodeURIComponent(search)}#bd-action-queue`,
-    );
-    setCompanies([]);
-  }
+    return ()=>{controller.abort();clearInterval(timer)}
+  },[])
   return (
     <header className="tf-header">
       <button
@@ -91,36 +40,7 @@ export default function BDHeader({ onMenuClick }: { onMenuClick: () => void }) {
       >
         <Menu size={20} />
       </button>
-      <form onSubmit={submit} className="tf-global-search">
-        <Search size={16} className="absolute left-3 top-2.5 text-slate-500" />
-        <input
-          ref={input}
-          aria-label="Search companies, contacts, or deals"
-          placeholder="Search companies, contacts, or deals (Press / to focus)…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        {companies.length > 0 && (
-          <div
-            className="tf-search-results"
-            aria-label="Company search results"
-          >
-            {companies.map((company) => (
-              <button
-                type="button"
-                key={company._id}
-                onClick={() => {
-                  setSearch("");
-                  navigate(`/bd/leads?openLead=${company._id}`);
-                }}
-              >
-                {company.company_name || company.website_url}
-              </button>
-            ))}
-            <button type="submit">Search follow-up queue →</button>
-          </div>
-        )}
-      </form>
+      <WorkspaceTools/>
       <p className="tf-header-date tf-small flex items-center gap-1 whitespace-nowrap">
         <Calendar size={14} />
         {date.toLocaleDateString("en-IN", {

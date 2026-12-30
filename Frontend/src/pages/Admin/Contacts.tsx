@@ -1,3 +1,5 @@
+import {useRef} from "react"
+import { SavedViews } from "../../components/productivity/Tools"
 import {startMobileDial} from '../../components/phone/mobileCall';
 import React, { useEffect, useState } from 'react';
 import { API_BASE_URL } from '../../config';
@@ -9,6 +11,7 @@ import PostCallFeedbackModal from '../../components/modals/PostCallFeedbackModal
 import TaskModal from '../../components/modals/TaskModal';
 
 interface POC {
+    tags?: string[];
     poc_id: string;
     name: string;
     designation: string;
@@ -79,7 +82,7 @@ const Contacts: React.FC = () => {
     const [users, setUsers] = useState<any[]>([]);
 
     const [filters, setFilters] = useState({
-        leadStage: '',
+        tag:'', leadStage: '',
         pocStage: '',
         assignedBy: '',
         startDate: '',
@@ -88,7 +91,7 @@ const Contacts: React.FC = () => {
 
     const [searchParams, setSearchParams] = useSearchParams();
     const currentUserRole = JSON.parse(localStorage.getItem('user') || '{}')?.role;
-    const linkPrefix = currentUserRole === 'BD Executive' ? '/bd' : '/admin';
+    const linkPrefix = currentUserRole === 'BD Executive' ? '/bd' : currentUserRole === 'Manager' ? '/manager' : '/admin';
 
     const openLeadModal = (leadId: string) => {
         setSelectedLeadId(leadId);
@@ -134,9 +137,11 @@ const Contacts: React.FC = () => {
         } catch (err) { }
     };
 
+    const currentRequest=useRef(0)
     const fetchPocs = async () => {
+        const request=++currentRequest.current
         try {
-            setLoading(true);
+            setLoading(true);setError(null);
             const token = localStorage.getItem('token');
             const params = new URLSearchParams({
                 page: page.toString(),
@@ -144,6 +149,7 @@ const Contacts: React.FC = () => {
                 search: debouncedTerm
             });
 
+            if(filters.tag)params.append("tag",filters.tag);
             if (filters.leadStage) params.append('leadStage', filters.leadStage);
             if (filters.pocStage) params.append('pocStage', filters.pocStage);
             if (filters.assignedBy) params.append('assignedBy', filters.assignedBy);
@@ -162,25 +168,19 @@ const Contacts: React.FC = () => {
             }
 
             const data = await response.json();
+            if(request!==currentRequest.current)return
             setCompanies(data.companies || []);
             setTotalPages(data.totalPages || 1);
             setTotalCompanies(data.totalCompanies || 0);
 
         } catch (err: any) {
+            if(request!==currentRequest.current)return
             setError(err.message);
             toast.error(err.message || 'Failed to fetch contacts');
         } finally {
-            setLoading(false);
+            if(request===currentRequest.current)setLoading(false);
         }
     };
-
-    if (loading && companies.length === 0) {
-        return (
-            <div className="flex items-center justify-center min-h-[400px]">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#0ea5e9]"></div>
-            </div>
-        );
-    }
 
     return (
         <div className="h-full overflow-y-auto pr-1 -mr-1 custom-scrollbar pb-20 sm:pb-10">
@@ -243,6 +243,11 @@ const Contacts: React.FC = () => {
                 </div>
 
                 <div className="flex-1 flex flex-col space-y-6">
+                    <SavedViews scope="contacts" settings={{...filters,search:searchTerm}} onApply={v=>{
+                        setFilters({tag:v.tag||"",leadStage:v.leadStage||"",pocStage:v.pocStage||"",assignedBy:v.assignedBy||"",startDate:v.startDate||"",endDate:v.endDate||""})
+                        setSearchTerm(v.search||"");setDebouncedTerm(v.search||"");setPage(1)
+                    }}/>
+                    <div className="pd"><input placeholder="Filter by contact tag" value={filters.tag} onChange={e=>{setFilters({...filters,tag:e.target.value});setPage(1)}}/></div>
 
                     {/* Filter Bar */}
                     {showFilters && (
@@ -405,7 +410,7 @@ const Contacts: React.FC = () => {
                                                                 onClick={(e) => { e.stopPropagation(); navigate(`${linkPrefix}/contacts/${poc.poc_id}`); }}
                                                                 className="text-sm font-bold text-[#0ea5e9] hover:underline text-left block"
                                                             >
-                                                                {poc.name}
+                                                                {poc.name} {poc.tags?.map(t=><small key={t}> #{t}</small>)}
                                                             </button>
                                                             <p className="text-[10px] text-slate-500 font-bold uppercase">{poc.designation || 'No Designation'}</p>
                                                         </div>
@@ -494,7 +499,7 @@ const Contacts: React.FC = () => {
                                                                         onClick={(e) => { e.stopPropagation(); navigate(`${linkPrefix}/contacts/${poc.poc_id}`); }}
                                                                         className="text-xs font-bold text-[#0ea5e9] hover:underline text-left"
                                                                     >
-                                                                        {poc.name}
+                                                                        {poc.name} {poc.tags?.map(t=><small key={t}> #{t}</small>)}
                                                                     </button>
                                                                 </div>
                                                             ))}
@@ -590,7 +595,7 @@ const Contacts: React.FC = () => {
                                                                     </div>
                                                                     {poc.remarks_count > 0 && (
                                                                         <div className="absolute right-0 top-full mt-2 w-72 max-w-[80vw] bg-slate-800 rounded-xl p-4 shadow-2xl opacity-0 invisible group-hover/remarks:opacity-100 group-hover/remarks:visible transition-all z-[100] transform translate-y-2 group-hover/remarks:translate-y-0">
-                                                                            <p className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-2">Remarks for {poc.name}</p>
+                                                                            <p className="text-[0.65rem] font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-2">Remarks for {poc.name} {poc.tags?.map(t=><small key={t}> #{t}</small>)}</p>
                                                                             <div className="max-h-56 overflow-y-auto space-y-4 custom-scrollbar pr-2">
                                                                                 {poc.all_remarks?.map((rmk, i) => (
                                                                                     <div key={i} className="text-xs border-l-[3px] border-[#0ea5e9] pl-3">

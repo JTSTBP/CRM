@@ -78,6 +78,7 @@ export interface CompanyWorkspace {
     updatedAt: string;
     status: string;
     company_email?: string;
+    tags?: string[];
     hiringReport?: import("./hiring").HiringReport;
     assignedBy?: CompanyUser;
     assignedTo?: CompanyUser[];

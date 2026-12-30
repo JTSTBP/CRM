@@ -1,5 +1,6 @@
 export interface CompanyRow {
   _id: string;
+    tags?: string[];
   name: string;
   website: string;
   industry: string;
@@ -92,6 +93,7 @@ export const defaultColumns: Column[] = [
   "contact",
 ];
 export const emptyFilters = {
+  tag: "", contacts: "",
   industry: "",
   location: "",
   assignedBy: "",
@@ -106,7 +108,7 @@ export const emptyFilters = {
 export const filterLabels: Record<keyof typeof emptyFilters, string> = {
   industry: "Industry",
   location: "Location",
-  assignedBy: "Assigned to",
+  assignedBy: "Assigned to", tag:"Tag",contacts:"Contacts",
   stage: "Stage",
   pocStage: "Contact stage",
   priority: "Priority",

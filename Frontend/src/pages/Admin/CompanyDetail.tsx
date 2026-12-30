@@ -1,3 +1,4 @@
+import { Tags } from "../../components/productivity/Tools"
 import { hiringLabels, hiringColor } from "../../components/company/hiring";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -85,6 +86,7 @@ export default function CompanyDetail() {
         ? params.get("tab")!
         : "overview",
   );
+  useEffect(()=>{const t=params.get("tab");if(t&&companyTabs.some(([key])=>key===t))setTab(t)},[params]);
   const [taskContact, setTaskContact] = useState<string | undefined>();
   const [action, setAction] = useState<CompanyAction | null>(null),
     [addContact, setAddContact] = useState(false),
@@ -428,6 +430,7 @@ export default function CompanyDetail() {
               {company.hiringReport.location} · {company.hiringReport.source} · Verified {date(company.hiringReport.verifiedAt)}
             </p>
           )}
+          <Tags key={company._id} id={company._id} initial={company.tags}/>
           <p className="co-hero-meta">
             Lead Source:{" "}
             <strong>{company.lead_source || "Not recorded"}</strong>

@@ -70,7 +70,7 @@ async function move(access, source, body, session) {
 
   const label = person.name || "Contact";
   target.points_of_contact.push({
-    _id: person._id, name: person.name, designation: person.designation,
+    _id: person._id, tags: person.tags, name: person.name, designation: person.designation,
     phone: person.phone, alternate_phone: person.alternate_phone, email: person.email,
     linkedin_url: person.linkedin_url, createdBy: person.createdBy, createdAt: person.createdAt,
     approvalStatus: "approved", stage: "New",

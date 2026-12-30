@@ -413,3 +413,31 @@ test("reported hiring updates directory, filters and company totals without coun
     assert.equal(result.items[0].hiringReport.role,undefined);
   }
 });
+
+test("productivity tools isolate views, company tags, contacts and calendar updates",{skip:!enabled},async()=>{
+ const path="/bd-workspace/";
+ const record=await Lead.create({company_name:"Productivity test",assignedBy:bd._id,points_of_contact:[{name:"Productivity contact"}]});
+ const tags=path+"tags/"+record.id;
+ assert.equal((await api(outsider,tags,"PATCH",{tag:"private"})).status,404);
+ for(const pocId of [undefined,record.points_of_contact[0].id]){
+ const result=await api(bd,tags,"PATCH",{tag:" FlaggedTest ",pocId});
+ assert.deepEqual(result.data.tags,["flaggedtest"]);
+ }
+ const search=path+"search?q=flaggedtest";
+ assert.deepEqual((await api(manager,search)).data.map(r=>r.group),["Companies","Contacts"]);
+ assert.deepEqual((await api(outsider,search)).data,[]);
+ assert.equal((await api(bd,path+"companies?tag=flaggedtest")).data.items.length,1);
+ const view=path+"views/companies";
+ const saved=await api(bd,view,"PUT",{revision:0,items:[{name:"My view",settings:{tag:"flaggedtest"},default:true}]});
+ assert.equal(saved.data.revision,1);
+ assert.equal((await api(manager,view)).data.items.length,0);
+ const task=await Task.create({lead_id:record._id,user_id:bd._id,title:"Call",due_date:"2099-01-01T12:00:00Z"});
+ const cal=path+"calendar?from=2099-01-01&to=2099-01-02";
+ assert.equal((await api(bd,cal)).data[0].id,task.id);
+ assert.deepEqual((await api(outsider,cal)).data,[]);
+ const move=user=>api(user,path+"calendar/"+task.id,"PATCH",{kind:"task",previous:task.due_date,date:"2099-01-03T08:00:00Z"});
+ assert.equal((await move(outsider)).status,409);
+ assert.equal((await move(bd)).status,200);
+ assert.equal((await move(bd)).status,409);
+ assert.deepEqual((await api(bd,cal)).data,[]);
+});

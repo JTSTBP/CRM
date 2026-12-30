@@ -1,4 +1,5 @@
 export interface ContactPerson {
+    tags?: string[];
   _id: string;
   name?: string;
   designation?: string;

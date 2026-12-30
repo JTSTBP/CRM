@@ -1,3 +1,4 @@
+import { Tags } from "../../components/productivity/Tools"
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
@@ -333,6 +334,7 @@ export default function ContactDetail() {
             <div className="cc-identity">
               <div className="cc-avatar">{initials(poc.name)}</div>
               <h1>{poc.name || "Unnamed contact"}</h1>
+              <Tags key={poc._id} id={lead._id} pocId={poc._id} initial={poc.tags}/>
               <p>
                 {poc.designation || "Designation not provided"} <span>·</span>{" "}
                 <Link to={companyLink}>{lead.company_name}</Link>

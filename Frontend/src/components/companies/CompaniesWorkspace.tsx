@@ -1,3 +1,4 @@
+import { SavedViews } from "../productivity/Tools"
 import { hiringLabels, hiringColor } from "../company/hiring";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -124,6 +125,8 @@ export default function CompaniesWorkspace() {
     clearSelection();
   };
   useEffect(() => {
+    const owner=searchParams.get("owner")
+    if(owner){reset();setFilters({...emptyFilters,assignedBy:owner})}
     const value = searchParams.get("openLead");
     if (value)
       navigate(
@@ -291,6 +294,7 @@ export default function CompaniesWorkspace() {
         <div>
           <button className="cw-name" onClick={() => setPreview(row)}>
             {row.name}
+            {row.tags?.map(t=><small key={t}> #{t}</small>)}
           </button>
           {url && (
             <a
@@ -534,6 +538,14 @@ export default function CompaniesWorkspace() {
         })}
       </section>
       <section className="cw-toolbar">
+        <SavedViews scope="companies" settings={{...filters,search,tab,sort,limit:String(limit),view,columns:visible.join(",")}} onApply={v=>{
+          const next={...emptyFilters}
+          for(const k of Object.keys(next) as (keyof typeof next)[])next[k]=v[k]||""
+          setFilters(next);setSearch(v.search||"");setTerm(v.search||"");setTab(v.tab||"all");setSort(v.sort||"createdDesc")
+          setLimit(Number(v.limit)||10);setView(v.view==="cards"?"cards":"table")
+          const cols=(v.columns||"").split(",").filter((c):c is Column=>Object.hasOwn(columns,c))
+          setVisible(cols.length?cols:defaultColumns);clearSelection()
+        }}/>
         <div className="cw-tools">
           <button onClick={() => setColumnDialog(true)}>
             <Columns3 size={16} /> Columns ({visible.length}/
@@ -611,6 +623,8 @@ export default function CompaniesWorkspace() {
         </div>
         {showFilters && (
           <div className="cw-filters">
+            <label>Tag<input value={filters.tag} onChange={e=>changeFilter("tag",e.target.value)}/></label>
+            <label>Contacts<select value={filters.contacts} onChange={e=>changeFilter("contacts",e.target.value)}><option value="">All</option><option value="none">No contacts</option><option value="some">Has contacts</option></select></label>
             {selectFilter("industry", data?.industries || [])}
             <label>
               Location

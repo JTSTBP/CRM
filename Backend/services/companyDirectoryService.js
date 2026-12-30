@@ -77,7 +77,7 @@ async function directory(access, query) {
   const leads = (
     await Lead.find({ ...scope, status: { $nin: ["incomplete", "rejected"] } })
       .select(
-        "company_name company_email website_url industry_name company_size stage hiringReport companyProfile assignedBy assignedTo createdBy points_of_contact createdAt created_at no_of_positions hiring_needs bdPlanning",
+        "tags company_name company_email website_url industry_name company_size stage hiringReport companyProfile assignedBy assignedTo createdBy points_of_contact createdAt created_at no_of_positions hiring_needs bdPlanning",
       )
       .lean()
   ).map(normalize);
@@ -279,7 +279,7 @@ async function directory(access, query) {
         ),
       ];
     return {
-      _id: key,
+      _id: key, tags: lead.tags || [],
       name: lead.company_name || "Unnamed company",
       website: lead.website_url || "",
       industry: lead.industry_name || "",
@@ -321,7 +321,7 @@ async function directory(access, query) {
       stalled:
         lead.stage === "Contacted" && since > 0 && +now - since > 48 * 3600000,
       mine: owners.includes(access.id),
-      _search: [
+      _search: [ ...(lead.tags || []),
         lead.company_name,
         lead.website_url,
         lead.company_email,
@@ -346,6 +346,8 @@ async function directory(access, query) {
   const filtered = allRows.filter(
     (row) =>
       (!search || row._search.includes(search)) &&
+      (!query.contacts || (query.contacts==="none" ? !row.contactCount : row.contactCount>0)) &&
+      (!query.tag || row.tags.includes(String(query.tag).trim().toLowerCase())) &&
       (!industry || row.industry.toLowerCase().includes(industry)) &&
       (!locations.length ||
         locations.some((value) =>
@@ -440,7 +442,7 @@ async function directory(access, query) {
         Location: row.location,
         Stage: row.stage,
         Priority: row.priority,
-        Hiring: labels[row.hiring],
+        Tags: row.tags.join(", "), Hiring: labels[row.hiring],
         "Reported role": row.hiringReport?.role || "",
         "Reported vacancies": row.hiringReport?.vacancies ?? "",
         "Hiring location": row.hiringReport?.location || "",

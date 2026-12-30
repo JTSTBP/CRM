@@ -1,3 +1,4 @@
+import BDCalendar from "./components/productivity/Calendar"
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login/Login';
 import EmailSending from './pages/Admin/EmailSending';
@@ -63,6 +64,7 @@ function App() {
           {/* Manager Protected Routes */}
           <Route path="/manager" element={<ManagerLayout />}>
             <Route path="dashboard" element={<ManagerDashboard />} />
+            <Route path="calendar" element={<BDCalendar />} />
             <Route path="leads" element={<Leads />} />
             <Route path="leads/:id" element={<CompanyDetail />} />
             <Route path="add-lead" element={<AddLeadTab />} />
@@ -78,6 +80,7 @@ function App() {
           <Route path="/admin" element={<AdminLayout />}>
             <Route path="dashboard" element={<AdminDashboard />} />
             <Route path="users" element={<Users />} />
+            <Route path="calendar" element={<BDCalendar />} />
             <Route path="leads" element={<Leads />} />
             <Route path="leads/:id" element={<CompanyDetail />} />
             <Route path="add-lead" element={<AddLeadTab />} />
@@ -95,6 +98,7 @@ function App() {
           {/* BD Executive Protected Routes */}
           <Route path="/bd" element={<BDLayout />}>
             <Route path="dashboard" element={<BDDashboard />} />
+            <Route path="calendar" element={<BDCalendar />} />
             <Route path="leads" element={<Leads />} />
             <Route path="leads/:id" element={<CompanyDetail />} />
             <Route path="add-lead" element={<AddLeadTab />} />

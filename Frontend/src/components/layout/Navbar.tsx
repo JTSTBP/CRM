@@ -1,4 +1,5 @@
-import { Bell, Search, Settings, Menu } from 'lucide-react';
+import { WorkspaceTools } from "../productivity/Tools"
+import { Bell, Settings, Menu } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
@@ -38,14 +39,7 @@ const Navbar: React.FC<NavbarProps> = ({ onMenuClick }) => {
                 >
                     <Menu size={24} />
                 </button>
-                <div className="relative w-full max-w-md hidden md:block">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                    <input
-                        type="text"
-                        placeholder="Search leads, users, tasks..."
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-4 focus:ring-sky-500/5 focus:border-[#0ea5e9] transition-all"
-                    />
-                </div>
+                <WorkspaceTools/>
             </div>
 
             {/* Right Section: Actions & Profile */}

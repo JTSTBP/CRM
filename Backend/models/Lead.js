@@ -18,6 +18,7 @@ const remarkSchema = new mongoose.Schema(
 );
 
 const PointOfContactSchema = new mongoose.Schema({
+    tags: [String],
     name: { type: String, },
     designation: { type: String },
     phone: { type: String, },
@@ -53,6 +54,7 @@ const PointOfContactSchema = new mongoose.Schema({
 
 const LeadSchema = new mongoose.Schema(
     {
+        tags: [String],
         company_name: { type: String, required: false },
         company_email: { type: String },
         company_info: { type: String },

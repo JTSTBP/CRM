@@ -992,6 +992,7 @@ router.put(
     return { message: "Employee targets saved." };
   }),
 );
+require("./productivity")(router,handle);
 router.use(require('./companyWorkspaceRoutes'));
 router.use(require('./managerWorkspaceRoutes'));
 router.use(require('./adminWorkspaceRoutes'));
