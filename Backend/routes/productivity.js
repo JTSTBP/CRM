@@ -290,8 +290,10 @@ async function calendar(req, a) {
     dayStart(to) - dayStart(from) > 43 * 86400000
   )
     fail("Invalid date range.");
-  const range =
-    overdue === "1"
+  const queue = req.query.queue === "1";
+  const range = queue
+    ? { $lt: new Date(+dayStart(dayKey()) + 86400000) }
+    : overdue === "1"
       ? { $lt: new Date() }
       : { $gte: dayStart(from), $lt: dayStart(to) };
   const leads = await Lead.find(allowed(a))
@@ -303,11 +305,11 @@ async function calendar(req, a) {
     Task.find({
       lead_id: { $in: [null, ...ids] },
       ...ownerQuery(a, "user_id"),
-      ...(overdue === "1" ? open : {}),
+      ...(queue || overdue === "1" ? open : {}),
       due_date: range,
     })
       .select(
-        "title type due_date completed monitoringDisposition lead_id user_id poc_id",
+        "title type monitoringKey due_date completed monitoringDisposition lead_id user_id poc_id",
       )
       .populate("user_id", "name")
       .lean(),
@@ -334,6 +336,7 @@ async function calendar(req, a) {
       type,
       owner: owner?.name,
       done,
+      automatic: !!record.monitoringKey,
       pocId: record.poc_id,
     });
   }
@@ -451,6 +454,16 @@ async function move(req, a) {
   });
 }
 module.exports = (router, handle) => {
+  const automation = require("../services/bdAutomation");
+  router.get(
+    "/automation",
+    handle(async (req, a) => {
+      const { enabled, hours, days } = await automation.policy();
+      return { enabled, hours, days };
+    }),
+  );
+  router.put("/automation", handle(automation.configure));
+  router.get("/intelligence", handle((req,a)=>require("../services/businessIntelligence").intelligence(a,req.query)));
   router.get("/search", handle(search));
   router.get(
     "/views/:scope",

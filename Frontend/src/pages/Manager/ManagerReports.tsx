@@ -1,3 +1,4 @@
+import {Link as IntelligenceLink} from "react-router-dom"
 import React, { useState, useEffect } from 'react';
 import {
     Download, PieChart as PieChartIcon, TrendingUp, Briefcase,
@@ -198,6 +199,7 @@ const ManagerReports: React.FC = () => {
                             </svg>
                         </div>
                     </div>
+                    <IntelligenceLink className="rounded-lg bg-blue-600 text-white px-4 py-2 text-sm font-semibold" to="/manager/intelligence">Business intelligence</IntelligenceLink>
                     <DateRangeFilter onApply={(range) => setDateRange(range)} initialRange={dateRange} />
                     <button className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#0ea5e9] to-[#0284c7] text-white rounded-xl text-xs sm:text-sm font-bold hover:shadow-lg hover:shadow-sky-500/20 transition-all">
                         <Download size={16} /> Export CSV

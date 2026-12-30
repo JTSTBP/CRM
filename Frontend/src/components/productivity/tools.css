@@ -140,3 +140,32 @@
     padding: 6px;
   }
 }
+
+.pd-automation {
+  background: white;
+  border: 1px solid #dbe4f5;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.pd-automation .pd > span,
+.pd-automation strong {
+  padding: 5px 10px;
+  background: #eef4ff;
+  border-radius: 8px;
+}
+.pd-automation summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #1647af;
+  margin: 8px 0;
+}
+.pd-automation input {
+  margin: 6px;
+  width: auto;
+}
+.pd-automation p {
+  color: #465777;
+  margin: 6px 0;
+}

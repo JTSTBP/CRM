@@ -441,3 +441,76 @@ test("productivity tools isolate views, company tags, contacts and calendar upda
  assert.equal((await move(bd)).status,409);
  assert.deepEqual((await api(bd,cal)).data,[]);
 });
+
+test("BD stage automation respects scope, dates, existing work and escalation deduplication",{skip:!enabled},async()=>{
+ const automation=require("../services/bdAutomation");
+ const Activity=require("../models/LeadActivity");
+ const rules=require("../services/bdMonitoringRules");
+ const admin=await User.create({name:"Automation owner",email:"auto@crm.invalid",password:"test-only",role:"Admin"});
+ const endpoint="/bd-workspace/automation";
+ const config=(await api(admin,endpoint)).data;
+ assert.equal(config.enabled,false);
+ config.enabled=true;
+ assert.equal((await api(bd,endpoint,"PUT",config)).status,403);
+ assert.equal((await api(admin,endpoint,"PUT",config)).status,200);
+ const now=new Date(Date.now()+5000);
+ const [account,manual]=await Lead.create(["Stage automation","Existing call"].map(company_name=>({company_name,assignedBy:bd._id,stage:"Proposal Sent"})));
+ const change=(lead,to,timestamp)=>Activity.create({leadId:lead._id,type:"Stage Changed",metadata:{to},description:to,timestamp});
+ await Task.create({user_id:bd._id,lead_id:manual._id,type:"Call",title:"Agreed time",due_date:new Date(+now+30*rules.DAY)});
+ for(const l of [account,manual])await change(l,"Proposal Sent",now);
+ await automation.runAutomation(new Date(+now+1000));
+ await automation.runAutomation(new Date(+now+2000));
+ assert.equal(await Task.countDocuments({lead_id:manual._id}),1);
+ const tasks=await Task.find({lead_id:account._id});
+ assert.equal(tasks.length,1);
+ const calendar=await require("../services/bdMonitoringService").settings();
+ assert.equal(+tasks[0].due_date,+rules.nextBusinessDay(rules.nextBusinessDay(now,calendar),calendar));
+ const tomorrow=new Date(+tasks[0].due_date+25*3600000);
+ await automation.runAutomation(tomorrow);
+ await automation.runAutomation(tomorrow);
+ assert.equal(await models.Notification.countDocuments({recipientId:manager._id,leadId:account._id,severity:"urgent"}),1);
+ assert.equal(await models.Notification.countDocuments({recipientId:bd._id,leadId:account._id}),1);
+ await Lead.updateOne({_id:account._id},{$set:{stage:"Lost"}});
+ await automation.runAutomation(new Date(+tomorrow+1000));
+ assert.equal((await Task.findById(tasks[0]._id)).monitoringDisposition,"Superseded");
+ const due=await Task.create({user_id:bd._id,lead_id:manual._id,title:"Queue test",due_date:new Date(Date.now()-3600000)});
+ const queue="/bd-workspace/calendar?from=2026-01-01&to=2026-01-02&queue=1";
+ assert.ok((await api(bd,queue)).data.some(t=>t.id===due.id));
+ assert.ok(!(await api(outsider,queue)).data.some(t=>t.id===due.id));
+});
+
+test("BI distinguishes current pipeline from historical results and enforces team access",{skip:!enabled},async()=>{
+ const rules=require("../services/bdMonitoringRules")
+ const Call=require("../models/CallActivity")
+ const Activity=require("../models/LeadActivity")
+ const today=rules.dayKey(),start=rules.dayStart(today),prior=new Date(+start-1)
+ const industry_name="BI sample"
+ const [a,b,c]=await Lead.create([bd,bd,outsider].map((u,i)=>({
+  company_name:"BI "+i,lead_source:"Referral",industry_name,assignedBy:u._id,stage:i===0?"Proposal Sent":"Contacted",
+  bdPlanning:{expectedOnboardingAt:new Date(+start+7*rules.DAY),probability:i===0?75:undefined}
+ })))
+ await Activity.create({leadId:a._id,type:"Stage Changed",metadata:{to:"Proposal Sent"},description:"Test"})
+ await Call.create([start,prior].map(timestamp=>({timestamp,userId:bd._id,leadId:a._id,pocId:"test",phone:"555",stage:"Connected"})))
+ await models.BusinessEvent.create([a,c].map((l,i)=>({leadId:l._id,ownerId:i?outsider._id:bd._id,actorId:bd._id,kind:"proposal",reference:"BI-"+i,evidence:"Fixture",sentAt:start,status:"Awaiting feedback"})))
+ const path="/bd-workspace/intelligence?industry=BI%20sample&period=custom&from="+today+"&to="+today
+ const response=await api(manager,path)
+ assert.equal(response.status,200)
+ const d=response.data
+ assert.equal(d.current.calls,1)
+ assert.equal(d.previous.calls,1)
+ assert.equal(d.trend[0].connected,1)
+ assert.equal(d.current.proposals,1)
+ assert.equal(d.ranking[0].id,bd.id)
+ assert.equal(d.sources[0].accounts,2)
+ assert.equal(d.funnel["Proposal Sent"],1)
+ assert.equal(d.pipeline.find(r=>r.id===b.id).age,null)
+ assert.equal(d.forecast.find(r=>r.id===a.id).probability,75)
+ assert.equal(d.forecast.find(r=>r.id===b.id).probability,null)
+ assert.ok(!JSON.stringify(d).includes(c.id))
+ assert.equal((await api(manager,path+"&owner="+outsider.id)).status,403)
+ assert.equal((await api(bd,path+"&source=Unrelated")).data.current.calls,0)
+ const old=await api(bd,path.replaceAll(today,rules.dayKey(prior)))
+ assert.equal(old.data.cohort.length,0)
+ assert.equal(old.data.pipeline.length,2)
+ assert.equal(old.data.current.proposals,0)
+});

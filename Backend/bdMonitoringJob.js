@@ -5,7 +5,14 @@ function startBDMonitoringJob() {
     if (running) return;
     running = true;
     try {
-      await runMonitoring();
+      await Promise.all([
+        runMonitoring().catch((error) =>
+          console.error("[BD monitoring]", error.message),
+        ),
+        require("./services/bdAutomation")
+          .runAutomation()
+          .catch((error) => console.error("[BD automation]", error.message)),
+      ]);
     } catch (error) {
       console.error("[BD monitoring]", error.message);
     } finally {

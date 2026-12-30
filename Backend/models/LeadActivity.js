@@ -45,5 +45,6 @@ const LeadActivitySchema = new mongoose.Schema({
     timestamp: { type: Date, default: Date.now }
 });
 
+LeadActivitySchema.index({ type: 1, timestamp: 1, _id: 1 });
 LeadActivitySchema.index({ leadId: 1, type: 1, timestamp: -1, _id: -1 });
 module.exports = mongoose.model('LeadActivity', LeadActivitySchema);

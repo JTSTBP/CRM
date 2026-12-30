@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { workspaceApi } from "../bd/workspaceApi";
+import Automation from "./Automation";
 import TaskModal from "../modals/TaskModal";
 type EventRow = {
   id: string;
@@ -12,6 +13,7 @@ type EventRow = {
   owner?: string;
   date: string;
   done: boolean;
+  automatic?: boolean;
   pocId?: string;
 };
 const local = (d: string | number) =>
@@ -24,7 +26,7 @@ export default function Calendar() {
     base = "/" + pathname.split("/")[1],
     params = new URLSearchParams(search);
   const [day, D] = useState(today),
-    [mode, V] = useState("Week"),
+    [mode, V] = useState("Daily queue"),
     [rows, R] = useState<EventRow[]>([]),
     [error, E] = useState(""),
     [loading, L] = useState(true),
@@ -46,6 +48,20 @@ export default function Calendar() {
       O("");
     }
   }, [search]);
+  useEffect(() => {
+    if (mode !== "Daily queue") return;
+    const refresh = () => {
+      if (
+        !document.hidden &&
+        !document.querySelector(".pd-calendar input:focus") &&
+        !add &&
+        !busy
+      )
+        U((v) => v + 1);
+    };
+    const timer = setInterval(refresh, 60000);
+    return () => clearInterval(timer);
+  }, [mode, add, busy]);
   const anchor = mode === "Month" ? day.slice(0, 7) + "-01" : day;
   const from =
     mode === "Week" || mode === "Month"
@@ -58,12 +74,16 @@ export default function Calendar() {
     from +
     "&to=" +
     to +
-    (mode === "Overdue" ? "&overdue=1" : "");
+    (mode === "Daily queue"
+      ? "&queue=1"
+      : mode === "Overdue"
+        ? "&overdue=1"
+        : "");
   useEffect(() => {
     const c = new AbortController();
     L(true);
     E("");
-    R([]);
+    if (mode !== "Daily queue") R([]);
     workspaceApi<EventRow[]>(url, "GET", undefined, c.signal)
       .then((data) => {
         if (!c.signal.aborted) R(data);
@@ -75,7 +95,7 @@ export default function Calendar() {
         if (!c.signal.aborted) L(false);
       });
     return () => c.abort();
-  }, [url, version]);
+  }, [url, version, mode]);
   function jump(n: number) {
     if (mode === "Month") {
       const d = new Date(anchor);
@@ -112,7 +132,10 @@ export default function Calendar() {
   );
   const agenda = filtered
     .filter(
-      (r) => mode === "Overdue" || (r.date && local(r.date).startsWith(day)),
+      (r) =>
+        mode === "Daily queue" ||
+        mode === "Overdue" ||
+        (r.date && local(r.date).startsWith(day)),
     )
     .sort(
       (a, b) =>
@@ -122,6 +145,9 @@ export default function Calendar() {
   return (
     <main className="pd-calendar">
       <h1>BD calendar</h1>
+      {mode === "Daily queue" && (
+        <Automation base={base} rows={agenda} version={version} />
+      )}
       <div className="pd">
         <button
           onClick={() => {
@@ -131,7 +157,7 @@ export default function Calendar() {
         >
           Today
         </button>
-        {["Day", "Week", "Month", "Overdue"].map((m) => (
+        {["Daily queue", "Day", "Week", "Month", "Overdue"].map((m) => (
           <button
             key={m}
             className={m === mode ? "chosen" : ""}
@@ -140,7 +166,7 @@ export default function Calendar() {
             {m}
           </button>
         ))}
-        {mode !== "Overdue" && (
+        {mode !== "Daily queue" && mode !== "Overdue" && (
           <>
             <button onClick={() => jump(-1)}>Previous</button>
             <input
@@ -211,8 +237,12 @@ export default function Calendar() {
         </div>
       )}
       <h2>
-        {mode === "Overdue" ? "Overdue" : day} · IST · {agenda.length}{" "}
-        activities
+        {mode === "Daily queue"
+          ? "Open through today"
+          : mode === "Overdue"
+            ? "Overdue"
+            : day}{" "}
+        · IST · {agenda.length} activities
       </h2>
       {loading
         ? "Loading…"
@@ -225,6 +255,7 @@ export default function Calendar() {
             <small>
               {local(r.date).replace("T", " ")} · {r.type}{" "}
               {r.owner && " · " + r.owner}
+              {r.automatic && " · Automatic"}
             </small>
             <h3>{r.title}</h3>
             {r.leadId && (

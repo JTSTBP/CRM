@@ -1,3 +1,4 @@
+import Intelligence from "./components/intelligence/Intelligence"
 import BDCalendar from "./components/productivity/Calendar"
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login/Login';
@@ -70,6 +71,7 @@ function App() {
             <Route path="add-lead" element={<AddLeadTab />} />
             <Route path="contacts" element={<Contacts />} />
             <Route path="contacts/:id" element={<ContactDetail />} />
+            <Route path="intelligence" element={<Intelligence />} />
             <Route path="reports" element={<ManagerReports />} />
             <Route path="profile" element={<Profile />} />
             {/* Redirect /manager to /manager/dashboard */}
@@ -87,6 +89,7 @@ function App() {
             <Route path="contacts" element={<Contacts />} />
             <Route path="contacts/:id" element={<ContactDetail />} />
             <Route path="attendance" element={<Attendance />} />
+            <Route path="intelligence" element={<Intelligence />} />
             <Route path="reports" element={<AdminReports />} />
             <Route path="bd-daily-reports" element={<BDDailyReports />} />
             <Route path="profile" element={<Profile />} />
@@ -104,6 +107,7 @@ function App() {
             <Route path="add-lead" element={<AddLeadTab />} />
             <Route path="contacts" element={<Contacts />} />
             <Route path="contacts/:id" element={<ContactDetail />} />
+            <Route path="intelligence" element={<Intelligence />} />
             <Route path="reports" element={<BDReports />} />
             <Route path="profile" element={<Profile />} />
             <Route path="email-sending" element={<EmailSending />} />

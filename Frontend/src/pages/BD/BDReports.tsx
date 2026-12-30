@@ -1,3 +1,4 @@
+import {Link as IntelligenceLink} from "react-router-dom"
 import React, { useState, useEffect } from 'react';
 import { Download, PieChart as PieChartIcon, TrendingUp, Briefcase, PhoneCall, Loader2 } from 'lucide-react';
 import { API_BASE_URL } from '../../config';
@@ -107,6 +108,7 @@ const BDReports: React.FC = () => {
                     <p className="text-xs sm:text-sm text-slate-500 mt-1">Analyze your lead generation, call activity, and conversion success.</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
+                    <IntelligenceLink className="rounded-lg bg-blue-600 text-white px-4 py-2 text-sm font-semibold" to="/bd/intelligence">Business intelligence</IntelligenceLink>
                     <DateRangeFilter onApply={(range) => setDateRange(range)} initialRange={dateRange} />
                     <button className="flex items-center gap-2 px-4 py-2 bg-[#0f1c2e] text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-slate-800 transition-colors shadow-sm">
                         <Download size={16} /> Export Data
