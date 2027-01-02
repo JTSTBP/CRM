@@ -209,6 +209,7 @@
   flex-wrap: wrap;
 }
 .cw-search {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1039,3 +1040,21 @@
 .cw-industry-options input[type="checkbox"] {
   flex: 0 0 14px; width: 14px; min-height: 14px; height: 14px; padding: 0; accent-color: #145ae4;
 }
+
+.cw-name-links {
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto;
+  z-index: 35;
+  background: white;
+  border: 1px solid var(--cw-line);
+  border-radius: 8px;
+  padding: 6px;
+  box-shadow: 0 8px 24px #152a5024;
+  max-height: 45vh;
+  overflow: auto;
+}
+.cw-name-links strong { display: block; padding: 6px 10px; font-size: 12px; color: #526587; }
+.cw-name-links a { display: flex; align-items: center; gap: 8px; padding: 10px; color: #142947; }
+.cw-name-links a:hover, .cw-name-links a:focus { background: #eff3ff; color: #1556ce; }
+.cw-name-links span, .cw-name-links small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cw-name-links small { margin-left: auto; color: #526587; max-width: 42%; }

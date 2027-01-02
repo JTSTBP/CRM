@@ -61,6 +61,34 @@ function primaryContact(pocs) {
           }
         : null;
 }
+function escapeSearch(search) {
+  return search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+async function companyNames(access, query) {
+  const term = service.text(query.search);
+  if (term.length < 2) return [];
+  const pattern = escapeSearch(term);
+  const rows = await Lead.aggregate([
+    { $match: {
+      ...service.leadQuery(access),
+      status: { $nin: ["incomplete", "rejected"] },
+      company_name: { $regex: pattern, $options: "i" },
+    } },
+    { $project: {
+      name: "$company_name", website: "$website_url",
+      rank: { $switch: { branches: [
+        { case: { $eq: [{ $strcasecmp: ["$company_name", { $literal: term }] }, 0] }, then: 0 },
+        { case: { $regexMatch: { input: "$company_name", regex: "^" + pattern, options: "i" } }, then: 1 },
+      ], default: 2 } },
+    } },
+    { $sort: { rank: 1, name: 1, _id: 1 } },
+    { $limit: 6 },
+    { $unset: "rank" },
+  ]);
+  return rows;
+}
+
 // Match the export search fields without sending every contact to Node.
 async function searchIds(scope, search) {
   const list = field => ({ $cond: [
@@ -84,7 +112,7 @@ async function searchIds(scope, search) {
       { $convert: { input: "$$this", to: "string", onError: "", onNull: "" } },
     ] }, "$$value"] },
   } };
-  const literal = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const literal = escapeSearch(search);
   const rows = await Lead.aggregate([
     { $match: { ...scope, status: { $nin: ["incomplete", "rejected"] } } },
     { $match: { $expr: { $regexMatch: {
@@ -128,12 +156,23 @@ async function directory(access, query) {
     scope = service.leadQuery(access);
   const compact = query.export !== "true";
   const search = service.text(query.search).toLowerCase();
-  const [{ allRows, assignees, generatedAt, industries }, matchesSearch] = await Promise.all([
-    snapshot(
-    access, query, now, () => buildRows(access, now, start, end, scope, false, compact),
-    ),
-    compact && search ? searchIds(scope, search) : null,
-  ]);
+  const matchesSearch = compact && search ? await searchIds(scope, search) : null;
+  const cached = matchesSearch && snapshots.get(snapshotKey(access, query, now));
+  let result;
+  if (matchesSearch && matchesSearch.size <= 500 && !(cached?.ready && cached.until > +now)) {
+    // Never wait for an in-flight full directory read to open a small result set.
+    const subset = { ...scope, _id: { $in: [...matchesSearch] } };
+    const [matched, scopeTotal, industries] = await Promise.all([
+      buildRows(access, now, start, end, subset, false, true),
+      Lead.countDocuments({ ...scope, status: { $nin: ["incomplete", "rejected"] } }),
+      industryOptions(access),
+    ]);
+    result = { ...matched, scopeTotal, industries };
+  } else {
+    result = await snapshot(access, query, now,
+      () => buildRows(access, now, start, end, scope, false, compact));
+  }
+  const { allRows, assignees, generatedAt, industries } = result;
   if (
     query.assignedBy &&
     !assignees.some((person) => id(person) === query.assignedBy)
@@ -301,7 +340,7 @@ async function directory(access, query) {
   return {
     items,
     total: rows.length,
-    scopeTotal: allRows.length,
+    scopeTotal: result.scopeTotal ?? allRows.length,
     page,
     totalPages,
     limit,
@@ -323,10 +362,13 @@ async function directory(access, query) {
 // reopening the directory rotate the key. Exports always get fresh data.
 const snapshots = new Map();
 const ttl = 30000;
+function snapshotKey(access, query, now) {
+  return JSON.stringify([access.id, access.role, access.ids.map(String).sort(), query.workspace, rules.dayKey(now)]);
+}
 function snapshot(access, query, now, load) {
   if (query.export === "true" || typeof query.workspace !== "string" ||
       !/^[a-zA-Z0-9_-]{10,80}$/.test(query.workspace)) return load();
-  const key = JSON.stringify([access.id, access.role, access.ids.map(String).sort(), query.workspace, rules.dayKey(now)]);
+  const key = snapshotKey(access, query, now);
   const existing = snapshots.get(key);
   if (existing && existing.until > +now) return existing.promise;
   if (snapshots.size >= 6) snapshots.delete(snapshots.keys().next().value);
@@ -335,6 +377,7 @@ function snapshot(access, query, now, load) {
     if (snapshots.get(key) === entry) snapshots.delete(key);
   };
   entry.promise = load().then(result => {
+    entry.ready = true;
     entry.until = Date.now() + ttl;
     setTimeout(expire, ttl).unref();
     return result;
@@ -375,7 +418,7 @@ async function buildRows(access, now, start, end, scope, first = false, compact 
     ];
   // Admin results are joined back only to visible companies. Avoid sending
   // thousands of redundant ids with each aggregation.
-  const leadFilter = !first && access.role === "Admin" ? {} : { leadId: { $in: leadIds } };
+  const leadFilter = !first && !scope._id && access.role === "Admin" ? {} : { leadId: { $in: leadIds } };
   const [
     users,
     tasks,
@@ -403,7 +446,7 @@ async function buildRows(access, now, start, end, scope, first = false, compact 
       {
         $match: {
           ...service.ownerQuery(access, "user_id"),
-          ...(!first && access.role === "Admin" ? {} : {lead_id: { $in: leadIds }}),
+          ...(!first && !scope._id && access.role === "Admin" ? {} : {lead_id: { $in: leadIds }}),
           completed: false,
           monitoringDisposition: { $nin: ["Superseded", "Resolved"] },
         },
@@ -616,4 +659,4 @@ function assigneeOptions(access) {
   }).select("name role status").sort({ name: 1 }).lean();
 }
 
-module.exports = { directory, firstPage, industryOptions, assigneeOptions };
+module.exports = { companyNames, directory, firstPage, industryOptions, assigneeOptions };

@@ -198,7 +198,27 @@ export default function CompaniesWorkspace() {
     loading = settled !== requestKey;
   const showFirst = !data && !error && !search && tab === "all" && page === 1 &&
     limit === 10 && sort === "createdDesc" && !industries.length && !Object.values(filters).some(Boolean);
-  const displayedRows = data?.items ?? (showFirst ? firstRows : []);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [suggestions, setSuggestions] = useState<{
+    term: string;
+    rows: Pick<CompanyRow, "_id" | "name" | "website">[];
+  } | null>(null);
+  const nameTerm = searchFocused && tab === "all" && !industries.length &&
+    !Object.values(filters).some(Boolean) ? search.trim() : "";
+  useEffect(() => {
+    if (nameTerm.length < 2) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      workspaceApi<Pick<CompanyRow, "_id" | "name" | "website">[]>(
+        "/companies/names?search=" + encodeURIComponent(nameTerm), "GET", undefined, controller.signal,
+      ).then(rows => {
+        if (!controller.signal.aborted) setSuggestions({ term: nameTerm, rows });
+      }).catch(() => { /* The full search still runs independently. */ });
+    }, 120);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [nameTerm, revision]);
+  const quickNames = suggestions?.term === nameTerm ? suggestions.rows : [];
+  const displayedRows = loading && search.trim() ? [] : data?.items ?? (showFirst ? firstRows : []);
   useEffect(() => {
     if (!showFirst) return;
     const controller = new AbortController();
@@ -664,14 +684,25 @@ export default function CompaniesWorkspace() {
             <Columns3 size={16} /> Columns ({visible.length}/
             {Object.keys(columns).length})
           </button>
-          <label className="cw-search">
+          <div className="cw-search"
+            onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setSearchFocused(false); }}
+            onKeyDown={e => {
+              if (e.key === "Escape") { searchRef.current?.focus(); setSearchFocused(false); }
+            }}>
             <Search size={18} />
             <input
               ref={searchRef}
               aria-label="Search companies"
+              autoComplete="off"
+              onFocus={() => setSearchFocused(true)}
+              onClick={() => setSearchFocused(true)}
+              onKeyDown={e => {
+                if (e.key === "Enter") setSearchFocused(false);
+              }}
               placeholder="Search companies, industry, location, or contact… (Press / to search)"
               value={search}
               onChange={(e) => {
+                setSearchFocused(true);
                 setSearch(e.target.value);
                 clearSelection();
               }}
@@ -687,7 +718,17 @@ export default function CompaniesWorkspace() {
                 <X size={15} />
               </button>
             )}
-          </label>
+            {quickNames.length > 0 && (
+              <div className="cw-name-links">
+                <strong>Open company</strong>
+                {quickNames.map(row => (
+                  <Link key={row._id} to={prefix + "/leads/" + row._id}>
+                    <span>{row.name}</span><small>{row.website}</small><ArrowUpRight size={15} />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             className={showFilters ? "cw-selected" : ""}
             aria-expanded={showFilters}

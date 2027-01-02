@@ -48,6 +48,7 @@ router.get(
   handle((req, access) => reporting.dashboard(access, req.query)),
 );
 router.get('/activity-report',handle((req,access)=>require('../services/bdActivityReportService').activityReport(access,req.query)));
+router.get('/companies/names',handle((req,access)=>require('../services/companyDirectoryService').companyNames(access,req.query)));
 router.get('/companies/assignees',handle((req,access)=>require('../services/companyDirectoryService').assigneeOptions(access)));
 router.get('/companies/industries',handle((req,access)=>require('../services/companyDirectoryService').industryOptions(access)));
 router.get('/companies/first-page',handle((req,access)=>require('../services/companyDirectoryService').firstPage(access)));

@@ -563,6 +563,15 @@ test("industry choices match either exact label and preserve partial typing", {s
 
 test("first-page preview and workspace reuse preserve access boundaries", {skip:!enabled},async()=>{
  const path="/bd-workspace/companies";
+ const names=await api(bd,path+"/names?search=industry%20fixture");
+ assert.equal(names.status,200);
+ assert.ok(names.data.length > 0 && names.data.length <= 6);
+ const name=encodeURIComponent(names.data[0].name);
+ assert.deepEqual((await api(outsider,path+"/names?search="+name)).data,[]);
+ assert.deepEqual((await api(bd,path+"/names?search=.%2A")).data,[]);
+ const cold=await api(bd,path+"?search="+name);
+ assert.ok(cold.data.items.some(row=>row._id===names.data[0]._id));
+ assert.ok(cold.data.scopeTotal>cold.data.total);
  const options=await api(bd,path+"/industries");
  assert.equal(options.status,200);
  assert.ok(options.data.includes("Solar"));
