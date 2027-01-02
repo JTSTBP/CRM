@@ -172,15 +172,15 @@ export default function CompaniesWorkspace() {
       .catch(() => { /* The directory response also supplies industry names. */ });
     return () => controller.abort();
   }, []);
-  const [owners, setOwners] = useState<DirectoryData["assignees"]>([]);
+  const [owners, setOwners] = useState<DirectoryData["assignees"] | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     workspaceApi<DirectoryData["assignees"]>("/companies/assignees", "GET", undefined, controller.signal)
       .then(users => { if (!controller.signal.aborted) setOwners(users); })
-      .catch(() => { /* Directory results also include the active team. */ });
+      .catch(() => { /* Directory results also include team members. */ });
     return () => controller.abort();
   }, []);
-  const assignees = data?.assignees ?? owners;
+  const assignees = data?.assignees ?? owners ?? [];
   const typed = JSON.stringify([search, filters.tag, filters.location, filters.industry]);
   const lastTyped = useRef(typed);
   const query = new URLSearchParams({
@@ -751,13 +751,19 @@ export default function CompaniesWorkspace() {
                 onChange={(e) => changeFilter("location", e.target.value)}
               />
             </label>
-            {selectFilter(
-              "assignedBy",
-              assignees.map((u) => ({
-                value: u._id,
-                label: u.name,
-              })),
-            )}
+            <label>
+              Assigned to
+              <select disabled={!assignees.length} value={filters.assignedBy} onChange={e => changeFilter("assignedBy", e.target.value)}>
+                <option value="">{assignees.length ? "All assignees" : data || owners ? "No assignees available" : error ? "Could not load assignees" : "Loading assignees…"}</option>
+                {assignees.length > 0 && ["Active", "Inactive"].map(status => (
+                  <optgroup key={status} label={status}>
+                    {assignees.filter(user => (user.status ?? "Active") === status).map(user => (
+                      <option key={user._id} value={user._id}>{user.name}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
             {selectFilter("stage", stages)}
             {selectFilter("pocStage", [
               "New",

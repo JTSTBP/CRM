@@ -42,7 +42,7 @@ export interface DirectoryData {
   limit: number;
   counts: Record<string, number>;
   industries: string[];
-  assignees: { _id: string; name: string; role: string }[];
+  assignees: { _id: string; name: string; role: string; status: "Active" | "Inactive" }[];
   employees: { _id: string; name: string }[];
   generatedAt: string;
 }

@@ -138,7 +138,7 @@ async function directory(access, query) {
     query.assignedBy &&
     !assignees.some((person) => id(person) === query.assignedBy)
   )
-    service.fail("Assignee is outside your active team.", 403);
+    service.fail("Assignee is outside your team.", 403);
   const industry = service.text(query.industry).toLowerCase(),
     locations = service
       .text(query.location)
@@ -311,9 +311,10 @@ async function directory(access, query) {
       _id: id(person),
       name: person.name,
       role: person.role,
+      status: person.status,
     })),
     employees: assignees
-      .filter((person) => person.role === "BD Executive")
+      .filter((person) => person.role === "BD Executive" && person.status === "Active")
       .map((person) => ({ _id: id(person), name: person.name })),
     generatedAt,
   };
@@ -391,8 +392,7 @@ async function buildRows(access, now, start, end, scope, first = false, compact 
         { _id: { $in: ownerIds } },
         {
           ...service.ownerQuery(access, "_id"),
-          status: "Active",
-          role: { $in: ["Manager", "BD Executive"] },
+          status: { $in: ["Active", "Inactive"] },
         },
       ],
     })
@@ -519,8 +519,7 @@ async function buildRows(access, now, start, end, scope, first = false, compact 
     businessMap = map(business);
   const assignees = users.filter(
     (user) =>
-      user.status === "Active" &&
-      ["Manager", "BD Executive"].includes(user.role) &&
+      ["Active", "Inactive"].includes(user.status) &&
       (access.role === "Admin" ||
         access.ids.some((value) => id(value) === id(user))),
   );
@@ -613,9 +612,8 @@ async function industryOptions(access) {
 function assigneeOptions(access) {
   return User.find({
     ...service.ownerQuery(access, "_id"),
-    status: "Active",
-    role: { $in: ["Manager", "BD Executive"] },
-  }).select("name role").sort({ name: 1 }).lean();
+    status: { $in: ["Active", "Inactive"] },
+  }).select("name role status").sort({ name: 1 }).lean();
 }
 
 module.exports = { directory, firstPage, industryOptions, assigneeOptions };

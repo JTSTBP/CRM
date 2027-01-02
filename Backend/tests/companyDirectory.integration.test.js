@@ -196,6 +196,14 @@ test(
       status: "Inactive",
       reporter: manager._id,
     });
+    const previous = await Lead.create({ company_name: "Former owner fixture", assignedBy: inactive._id });
+    const historical = await api(manager, path + "?assignedBy=" + inactive._id);
+    assert.deepEqual(historical.data.items.map(row => row._id), [String(previous._id)]);
+    assert.ok(historical.data.assignees.some(u => u._id === String(inactive._id) && u.status === "Inactive"));
+    assert.deepEqual((await api(manager, path + "/assignees")).data, historical.data.assignees);
+    assert.ok(!historical.data.employees.some(u => u._id === String(inactive._id)));
+    assert.equal((await api(bd, path + "?assignedBy=" + inactive._id)).status, 403);
+    await Lead.deleteOne({ _id: previous._id });
     assert.equal(
       (
         await api(manager, "/leads/bulk/update", "PATCH", {

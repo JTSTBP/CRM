@@ -14,16 +14,26 @@ export async function workspaceApi<T>(
     if(!hasMobileDial(contact[1],contact[2])) throw new Error('Use the mobile website and tap this contact’s phone number before logging a call.');
     body={...fields,mobileDialStarted:true};
   }
+  const token = localStorage.getItem("token");
   const response = await fetch(`${API_BASE_URL}/api/bd-workspace${path}`, {
     method,
     signal,
     headers: {
       "Content-Type": "application/json",
-      "x-auth-token": localStorage.getItem("token") || "",
+      "x-auth-token": token || "",
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const data = await response.json().catch(() => null);
+  // Ignore late responses from a previous session or an abandoned directory request.
+  if (response.status === 401 && method === "GET" && /^\/companies(?:[?\/]|$)/.test(path)
+      && !signal?.aborted && token === localStorage.getItem("token")
+      && !["/login", "/admin-login"].includes(window.location.pathname)) {
+    const login = window.location.pathname.startsWith("/admin/") ? "/admin-login" : "/login";
+    for (const key of ["token", "user", "loginDate"]) localStorage.removeItem(key);
+    window.location.replace(login + "?session=expired");
+    throw new Error("Please sign in again.");
+  }
   if (!response.ok)
     throw new Error(data?.message || "Could not complete the request.");
   if(isCall) clearMobileDial(contact[1],contact[2]);

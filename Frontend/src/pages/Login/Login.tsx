@@ -43,7 +43,10 @@ const Login: React.FC<LoginProps> = ({ type = 'agent' }) => {
 
     const [loading, setLoading] = useState(false);
     const [waiting, setWaiting] = useState(false);
-    const [loginError, setLoginError] = useState('');
+    const [loginError, setLoginError] = useState(() =>
+        new URLSearchParams(window.location.search).get('session') === 'expired'
+            ? 'Your session has expired. Please sign in again.' : ''
+    );
     const [showPassword, setShowPassword] = useState(false);
 
     const isAdmin = type === 'admin';
