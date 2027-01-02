@@ -540,3 +540,15 @@ test("management protects team data, transfers monitored work and audits reviews
  assert.equal((await api(manager,root+"/audit?kind=coaching-")).data.total,2)
  assert.equal((await api(bd,root+"/audit")).status,403)
 });
+
+test("industry choices match either exact label and preserve partial typing", {skip:!enabled}, async()=>{
+ const labels=["Solar","Solar Equipment","Retail, Apparel"];
+ await Lead.create(labels.map((industry_name,i)=>({company_name:"Industry fixture "+i,industry_name,assignedBy:bd._id})));
+ const path="/bd-workspace/companies?search=Industry%20fixture";
+ const selected=path+"&industryExact=solar&industryExact=Retail%2C%20Apparel";
+ const result=await api(bd,selected);
+ assert.deepEqual(result.data.items.map(r=>r.industry).sort(),["Retail, Apparel","Solar"]);
+ assert.equal((await api(bd,path+"&industry=sol")).data.total,2);
+ assert.equal((await api(bd,selected+"&stage=Lost")).data.total,0);
+ assert.equal((await api(outsider,selected)).data.total,0);
+});

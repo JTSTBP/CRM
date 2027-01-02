@@ -343,11 +343,14 @@ async function directory(access, query) {
       .split(",")
       .map((value) => value.trim())
       .filter(Boolean);
+  const exactIndustries = new Set([].concat(query.industryExact || [])
+    .map(value => service.text(value).toLowerCase()).filter(Boolean));
   const filtered = allRows.filter(
     (row) =>
       (!search || row._search.includes(search)) &&
       (!query.contacts || (query.contacts==="none" ? !row.contactCount : row.contactCount>0)) &&
       (!query.tag || row.tags.includes(String(query.tag).trim().toLowerCase())) &&
+      (!exactIndustries.size || exactIndustries.has(row.industry.trim().toLowerCase())) &&
       (!industry || row.industry.toLowerCase().includes(industry)) &&
       (!locations.length ||
         locations.some((value) =>

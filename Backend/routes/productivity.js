@@ -63,7 +63,7 @@ async function saveViews(req, a) {
         ([k, v]) =>
           !/^[a-z][a-zA-Z]{0,30}$/.test(k) ||
           typeof v !== "string" ||
-          v.length > 500,
+          v.length > (k === "industries" ? 6000 : 500),
       )
     )
       fail("Invalid view settings.");

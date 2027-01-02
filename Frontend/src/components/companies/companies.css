@@ -1020,3 +1020,22 @@
     padding: 10px;
   }
 }
+.cw-industries { position: relative; min-width: 0; }
+.cw-industry-options {
+  position: absolute; top: 100%; left: 0; width: 100%; z-index: 25;
+  max-height: 245px; overflow-y: auto; background: white;
+  border: 1px solid #dce3f0; border-radius: 5px; box-shadow: 0 8px 24px #152a5024;
+}
+.cw-industry-options > div {
+  position: sticky; top: 0; display: flex; justify-content: space-between;
+  padding: 5px; background: white; border-bottom: 1px solid #edf0f7;
+}
+.cw-industry-options > div button { font-size: 11px; padding: 4px 7px; color: #1556ce; }
+.cw-industry-options label, .cw-industry-options p {
+  flex-direction: row; align-items: center; gap: 8px; padding: 8px;
+  color: #142b49; font-size: 12px; overflow-wrap: anywhere; cursor: pointer;
+}
+.cw-industry-options label:hover, .cw-industry-options label:focus-within { background: #eff4ff; }
+.cw-industry-options input[type="checkbox"] {
+  flex: 0 0 14px; width: 14px; min-height: 14px; height: 14px; padding: 0; accent-color: #145ae4;
+}

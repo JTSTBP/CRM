@@ -53,6 +53,71 @@ import {
 import "../bd/territory.css";
 import "./companies.css";
 
+function readIndustries(raw?: string): string[] {
+  if (!raw) return [];
+  try {
+    const values: unknown = JSON.parse(raw);
+    return Array.isArray(values) && values.every(v => typeof v === "string" && v.trim())
+      ? [...new Set<string>(values)] : [];
+  } catch {
+    return [];
+  }
+}
+
+function IndustryFilter({ options, values, text, onText, onSelect }: {
+  options: string[];
+  values: string[];
+  text: string;
+  onText: (value: string) => void;
+  onSelect: (values: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [find, setFind] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const term = values.length ? find : text;
+  const choices = options.filter(v => v.toLowerCase().includes(term.trim().toLowerCase()));
+  function toggle(value: string) {
+    onSelect(values.includes(value) ? values.filter(v => v !== value) : [...values, value]);
+    setFind("");
+    input.current?.focus();
+  }
+  return (
+    <div className="cw-industries"
+      onBlur={e => {
+        if (!e.currentTarget.contains(e.relatedTarget)) { setOpen(false); setFind(""); }
+      }}
+      onKeyDown={e => {
+        if (e.key === "Escape") { input.current?.focus(); setOpen(false); setFind(""); }
+      }}>
+      <label>Industry
+        <input ref={input} type="search" autoComplete="off"
+          placeholder={values.length ? values.length + " selected - add more" : "Type or select industries"}
+          value={term} aria-expanded={open} role="combobox" aria-haspopup="dialog"
+          aria-controls={open ? "industry-options" : undefined}
+          onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
+          onChange={e => { setOpen(true); (values.length ? setFind : onText)(e.target.value); }}
+          onKeyDown={e => {
+            if (e.key === "Enter" && open && choices.length === 1) {
+              e.preventDefault(); toggle(choices[0]);
+            }
+          }}
+        />
+      </label>
+      {open && <div className="cw-industry-options" id="industry-options" role="dialog" aria-label="Choose industries">
+        <div>
+          <button type="button" onClick={() => { onSelect([]); setFind(""); }}>Clear all</button>
+          <button type="button" onClick={() => { setOpen(false); setFind(""); }}>Done</button>
+        </div>
+        {choices.length === 0 && <p>No matching industries</p>}
+        {choices.map(value => <label key={value} onMouseDown={e => e.preventDefault()}>
+          <input type="checkbox" checked={values.includes(value)} onChange={() => toggle(value)} />
+          {value}
+        </label>)}
+      </div>}
+    </div>
+  );
+}
+
 export default function CompaniesWorkspace() {
   const location = useLocation(),
     navigate = useNavigate(),
@@ -91,6 +156,8 @@ export default function CompaniesWorkspace() {
     [exporting, setExporting] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null),
     selectRef = useRef<HTMLInputElement>(null);
+  const [industries, setIndustries] = useState<string[]>([]);
+  const lastIndustry = useRef("");
   const query = new URLSearchParams({
     search: term,
     tab,
@@ -99,6 +166,7 @@ export default function CompaniesWorkspace() {
     sort,
     ...filters,
   });
+  industries.forEach(value => query.append("industryExact", value));
   const queryString = query.toString(),
     requestKey = queryString + ":" + revision,
     loading = settled !== requestKey || search !== term;
@@ -112,6 +180,10 @@ export default function CompaniesWorkspace() {
     setFilters((old) => ({ ...old, [key]: value }));
     clearSelection();
   };
+  const selectIndustries = (values: string[]) => {
+    setIndustries(values);
+    changeFilter("industry", "");
+  };
   const changeTab = (value: string) => {
     setTab(value);
     clearSelection();
@@ -120,6 +192,7 @@ export default function CompaniesWorkspace() {
     setSearch("");
     setTerm("");
     setFilters(emptyFilters);
+    setIndustries([]);
     setTab("all");
     setSort("createdDesc");
     clearSelection();
@@ -140,25 +213,32 @@ export default function CompaniesWorkspace() {
   }, [search]);
   useEffect(() => {
     const abort = new AbortController();
-    workspaceApi<DirectoryData>(
-      `/companies?${queryString}`,
-      "GET",
-      undefined,
-      abort.signal,
-    )
-      .then((value) => {
-        setData(value);
-        setError("");
-        setSettled(requestKey);
-      })
-      .catch((e) => {
-        if (!abort.signal.aborted) {
-          setError(e.message);
+    const timer = window.setTimeout(() => {
+      lastIndustry.current = filters.industry;
+      workspaceApi<DirectoryData>(
+        `/companies?${queryString}`,
+        "GET",
+        undefined,
+        abort.signal,
+      )
+        .then((value) => {
+          if (abort.signal.aborted) return;
+          setData(value);
+          setError("");
           setSettled(requestKey);
-        }
-      });
-    return () => abort.abort();
-  }, [queryString, requestKey]);
+        })
+        .catch((e) => {
+          if (!abort.signal.aborted) {
+            setError(e.message);
+            setSettled(requestKey);
+          }
+        });
+    }, filters.industry && filters.industry !== lastIndustry.current ? 250 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      abort.abort();
+    };
+  }, [queryString, requestKey, filters.industry]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
@@ -181,7 +261,7 @@ export default function CompaniesWorkspace() {
         !data?.items.every((row) => selected.includes(row._id));
   }, [selected, data]);
   const counts = data?.counts || {},
-    activeFilters = Object.entries(filters).filter(([, value]) => value),
+    activeFilters = [...Object.entries(filters).filter(([, value]) => value), ...industries.map(value => ["industry", value])],
     pageSelected =
       !!data?.items.length &&
       data.items.every((row) => selected.includes(row._id));
@@ -538,9 +618,10 @@ export default function CompaniesWorkspace() {
         })}
       </section>
       <section className="cw-toolbar">
-        <SavedViews scope="companies" settings={{...filters,search,tab,sort,limit:String(limit),view,columns:visible.join(",")}} onApply={v=>{
+        <SavedViews scope="companies" settings={{...filters,industries:JSON.stringify(industries),search,tab,sort,limit:String(limit),view,columns:visible.join(",")}} onApply={v=>{
           const next={...emptyFilters}
           for(const k of Object.keys(next) as (keyof typeof next)[])next[k]=v[k]||""
+          setIndustries(readIndustries(v.industries));
           setFilters(next);setSearch(v.search||"");setTerm(v.search||"");setTab(v.tab||"all");setSort(v.sort||"createdDesc")
           setLimit(Number(v.limit)||10);setView(v.view==="cards"?"cards":"table")
           const cols=(v.columns||"").split(",").filter((c):c is Column=>Object.hasOwn(columns,c))
@@ -604,8 +685,10 @@ export default function CompaniesWorkspace() {
           {activeFilters.length ? (
             activeFilters.map(([key, value]) => (
               <button
-                key={key}
-                onClick={() => changeFilter(key as keyof typeof filters, "")}
+                key={key + ":" + value}
+                onClick={() => key === "industry" && industries.length
+                  ? selectIndustries(industries.filter(v => v !== value))
+                  : changeFilter(key as keyof typeof filters, "")}
               >
                 {filterLabels[key as keyof typeof filters]}:{" "}
                 {key === "assignedBy"
@@ -625,7 +708,9 @@ export default function CompaniesWorkspace() {
           <div className="cw-filters">
             <label>Tag<input value={filters.tag} onChange={e=>changeFilter("tag",e.target.value)}/></label>
             <label>Contacts<select value={filters.contacts} onChange={e=>changeFilter("contacts",e.target.value)}><option value="">All</option><option value="none">No contacts</option><option value="some">Has contacts</option></select></label>
-            {selectFilter("industry", data?.industries || [])}
+            <IndustryFilter options={data?.industries || []} values={industries}
+              text={filters.industry} onText={value => changeFilter("industry", value)}
+              onSelect={selectIndustries} />
             <label>
               Location
               <input
