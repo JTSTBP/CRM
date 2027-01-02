@@ -552,3 +552,30 @@ test("industry choices match either exact label and preserve partial typing", {s
  assert.equal((await api(bd,selected+"&stage=Lost")).data.total,0);
  assert.equal((await api(outsider,selected)).data.total,0);
 });
+
+test("first-page preview and workspace reuse preserve access boundaries", {skip:!enabled},async()=>{
+ const path="/bd-workspace/companies";
+ const options=await api(bd,path+"/industries");
+ assert.equal(options.status,200);
+ assert.ok(options.data.includes("Solar"));
+ assert.ok(!(await api(outsider,path+"/industries")).data.includes("Solar"));
+ const preview=await api(bd,path+"/first-page");
+ assert.equal(preview.status,200);
+ assert.equal(preview.data.length,10);
+ assert.ok(preview.data.every(row=>!("_search" in row)));
+ const url=path+"?workspace=directory-preview-test";
+ const first=await api(bd,url);
+ const other=await api(outsider,url);
+ assert.ok(!other.data.items.some(row=>first.data.items.some(item=>item._id===row._id)));
+ const owners=await api(bd,path+"/assignees");
+ assert.deepEqual(owners.data,first.data.assignees);
+ const combined=await api(bd,url+"&industryExact=Solar&search=Industry%20fixture&contacts=none&stage=New");
+ assert.equal(combined.data.generatedAt,first.data.generatedAt);
+ assert.equal(combined.data.total,1);
+ assert.equal((await api(bd,url+"&search=.%2A")).data.total,0);
+ const filtered=await api(bd,url+"&industryExact=Solar");
+ assert.equal(filtered.data.generatedAt,first.data.generatedAt);
+ assert.ok(filtered.data.items.every(row=>row.industry==="Solar"));
+ const fresh=await api(bd,url+"-new");
+ assert.notEqual(fresh.data.generatedAt,first.data.generatedAt);
+});

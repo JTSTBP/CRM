@@ -65,7 +65,7 @@ function readIndustries(raw?: string): string[] {
 }
 
 function IndustryFilter({ options, values, text, onText, onSelect }: {
-  options: string[];
+  options: string[] | null;
   values: string[];
   text: string;
   onText: (value: string) => void;
@@ -75,7 +75,9 @@ function IndustryFilter({ options, values, text, onText, onSelect }: {
   const [find, setFind] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const term = values.length ? find : text;
-  const choices = options.filter(v => v.toLowerCase().includes(term.trim().toLowerCase()));
+  const needle = term.trim().toLowerCase();
+  const choices = (options ?? []).filter(v => v.toLowerCase().includes(needle));
+  const [visibleCount, setVisibleCount] = useState(50);
   function toggle(value: string) {
     onSelect(values.includes(value) ? values.filter(v => v !== value) : [...values, value]);
     setFind("");
@@ -95,7 +97,7 @@ function IndustryFilter({ options, values, text, onText, onSelect }: {
           value={term} aria-expanded={open} role="combobox" aria-haspopup="dialog"
           aria-controls={open ? "industry-options" : undefined}
           onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
-          onChange={e => { setOpen(true); (values.length ? setFind : onText)(e.target.value); }}
+          onChange={e => { setOpen(true); setVisibleCount(50); (values.length ? setFind : onText)(e.target.value); }}
           onKeyDown={e => {
             if (e.key === "Enter" && open && choices.length === 1) {
               e.preventDefault(); toggle(choices[0]);
@@ -103,13 +105,18 @@ function IndustryFilter({ options, values, text, onText, onSelect }: {
           }}
         />
       </label>
-      {open && <div className="cw-industry-options" id="industry-options" role="dialog" aria-label="Choose industries">
+      {open && <div className="cw-industry-options" key={needle}
+        onScroll={e => {
+          const list = e.currentTarget;
+          if (list.scrollTop + list.clientHeight >= list.scrollHeight - 80 && visibleCount < choices.length)
+            setVisibleCount(count => count + 50);
+        }} id="industry-options" role="dialog" aria-label="Choose industries">
         <div>
           <button type="button" onClick={() => { onSelect([]); setFind(""); }}>Clear all</button>
           <button type="button" onClick={() => { setOpen(false); setFind(""); }}>Done</button>
         </div>
-        {choices.length === 0 && <p>No matching industries</p>}
-        {choices.map(value => <label key={value} onMouseDown={e => e.preventDefault()}>
+        {!options ? <p role="status">Loading industries…</p> : choices.length === 0 && <p>No matching industries</p>}
+        {choices.slice(0, visibleCount).map(value => <label key={value} onMouseDown={e => e.preventDefault()}>
           <input type="checkbox" checked={values.includes(value)} onChange={() => toggle(value)} />
           {value}
         </label>)}
@@ -128,18 +135,18 @@ export default function CompaniesWorkspace() {
       ? "/manager"
       : "/bd";
   const canManage = prefix !== "/bd";
+  const [firstRows, setFirstRows] = useState<CompanyRow[]>([]);
   const [data, setData] = useState<DirectoryData | null>(null),
     [error, setError] = useState(""),
     [settled, setSettled] = useState("");
   const [search, setSearch] = useState(""),
-    [term, setTerm] = useState(""),
     [filters, setFilters] = useState(emptyFilters),
     [showFilters, setShowFilters] = useState(false);
   const [tab, setTab] = useState("all"),
     [page, setPage] = useState(1),
     [limit, setLimit] = useState(10),
     [sort, setSort] = useState("createdDesc"),
-    [revision, setRevision] = useState(0);
+    [revision, setRevision] = useState(() => crypto.randomUUID());
   const [selected, setSelected] = useState<string[]>([]),
     [preview, setPreview] = useState<CompanyRow | null>(null),
     [view, setView] = useState<"table" | "cards">("table");
@@ -157,9 +164,28 @@ export default function CompaniesWorkspace() {
   const searchRef = useRef<HTMLInputElement>(null),
     selectRef = useRef<HTMLInputElement>(null);
   const [industries, setIndustries] = useState<string[]>([]);
-  const lastIndustry = useRef("");
+  const [industryOptions, setIndustryOptions] = useState<string[] | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    workspaceApi<string[]>("/companies/industries", "GET", undefined, controller.signal)
+      .then(names => { if (!controller.signal.aborted) setIndustryOptions(names); })
+      .catch(() => { /* The directory response also supplies industry names. */ });
+    return () => controller.abort();
+  }, []);
+  const [owners, setOwners] = useState<DirectoryData["assignees"]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    workspaceApi<DirectoryData["assignees"]>("/companies/assignees", "GET", undefined, controller.signal)
+      .then(users => { if (!controller.signal.aborted) setOwners(users); })
+      .catch(() => { /* Directory results also include the active team. */ });
+    return () => controller.abort();
+  }, []);
+  const assignees = data?.assignees ?? owners;
+  const typed = JSON.stringify([search, filters.tag, filters.location, filters.industry]);
+  const lastTyped = useRef(typed);
   const query = new URLSearchParams({
-    search: term,
+    workspace: revision,
+    search,
     tab,
     page: String(page),
     limit: String(limit),
@@ -169,8 +195,19 @@ export default function CompaniesWorkspace() {
   industries.forEach(value => query.append("industryExact", value));
   const queryString = query.toString(),
     requestKey = queryString + ":" + revision,
-    loading = settled !== requestKey || search !== term;
-  const refresh = () => setRevision((v) => v + 1);
+    loading = settled !== requestKey;
+  const showFirst = !data && !error && !search && tab === "all" && page === 1 &&
+    limit === 10 && sort === "createdDesc" && !industries.length && !Object.values(filters).some(Boolean);
+  const displayedRows = data?.items ?? (showFirst ? firstRows : []);
+  useEffect(() => {
+    if (!showFirst) return;
+    const controller = new AbortController();
+    workspaceApi<CompanyRow[]>("/companies/first-page", "GET", undefined, controller.signal)
+      .then(rows => { if (!controller.signal.aborted) setFirstRows(rows); })
+      .catch(() => { /* The complete directory request handles errors. */ });
+    return () => controller.abort();
+  }, [showFirst]);
+  const refresh = () => setRevision(crypto.randomUUID());
   const clearSelection = () => {
     setPage(1);
     setSelected([]);
@@ -190,7 +227,6 @@ export default function CompaniesWorkspace() {
   };
   const reset = () => {
     setSearch("");
-    setTerm("");
     setFilters(emptyFilters);
     setIndustries([]);
     setTab("all");
@@ -208,13 +244,9 @@ export default function CompaniesWorkspace() {
       );
   }, [searchParams, prefix, navigate]);
   useEffect(() => {
-    const timer = setTimeout(() => setTerm(search), 250);
-    return () => clearTimeout(timer);
-  }, [search]);
-  useEffect(() => {
     const abort = new AbortController();
     const timer = window.setTimeout(() => {
-      lastIndustry.current = filters.industry;
+      lastTyped.current = typed;
       workspaceApi<DirectoryData>(
         `/companies?${queryString}`,
         "GET",
@@ -233,12 +265,12 @@ export default function CompaniesWorkspace() {
             setSettled(requestKey);
           }
         });
-    }, filters.industry && filters.industry !== lastIndustry.current ? 250 : 0);
+    }, typed !== lastTyped.current ? 220 : 0);
     return () => {
       window.clearTimeout(timer);
       abort.abort();
     };
-  }, [queryString, requestKey, filters.industry]);
+  }, [queryString, requestKey, typed]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
@@ -622,7 +654,7 @@ export default function CompaniesWorkspace() {
           const next={...emptyFilters}
           for(const k of Object.keys(next) as (keyof typeof next)[])next[k]=v[k]||""
           setIndustries(readIndustries(v.industries));
-          setFilters(next);setSearch(v.search||"");setTerm(v.search||"");setTab(v.tab||"all");setSort(v.sort||"createdDesc")
+          setFilters(next);setSearch(v.search||"");setTab(v.tab||"all");setSort(v.sort||"createdDesc")
           setLimit(Number(v.limit)||10);setView(v.view==="cards"?"cards":"table")
           const cols=(v.columns||"").split(",").filter((c):c is Column=>Object.hasOwn(columns,c))
           setVisible(cols.length?cols:defaultColumns);clearSelection()
@@ -692,7 +724,7 @@ export default function CompaniesWorkspace() {
               >
                 {filterLabels[key as keyof typeof filters]}:{" "}
                 {key === "assignedBy"
-                  ? data?.assignees.find((u) => u._id === value)?.name || value
+                  ? assignees.find((u) => u._id === value)?.name || value
                   : value}
                 <X size={13} />
               </button>
@@ -708,7 +740,7 @@ export default function CompaniesWorkspace() {
           <div className="cw-filters">
             <label>Tag<input value={filters.tag} onChange={e=>changeFilter("tag",e.target.value)}/></label>
             <label>Contacts<select value={filters.contacts} onChange={e=>changeFilter("contacts",e.target.value)}><option value="">All</option><option value="none">No contacts</option><option value="some">Has contacts</option></select></label>
-            <IndustryFilter options={data?.industries || []} values={industries}
+            <IndustryFilter options={data?.industries ?? industryOptions} values={industries}
               text={filters.industry} onText={value => changeFilter("industry", value)}
               onSelect={selectIndustries} />
             <label>
@@ -721,7 +753,7 @@ export default function CompaniesWorkspace() {
             </label>
             {selectFilter(
               "assignedBy",
-              (data?.assignees || []).map((u) => ({
+              assignees.map((u) => ({
                 value: u._id,
                 label: u.name,
               })),
@@ -858,7 +890,7 @@ export default function CompaniesWorkspace() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data?.items.map((row) => (
+                  {displayedRows.map((row) => (
                     <tr
                       key={row._id}
                       className={
@@ -878,7 +910,7 @@ export default function CompaniesWorkspace() {
             </div>
           ) : (
             <div className="cw-cards">
-              {data?.items.map((row) => (
+              {displayedRows.map((row) => (
                 <article
                   key={row._id}
                   className={

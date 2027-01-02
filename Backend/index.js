@@ -190,6 +190,7 @@ const startServer = async () => {
 
     const conn = await mongoose.connect(process.env.MONGO_URI, {
       serverSelectionTimeoutMS: 20000,
+      compressors: ["zlib"],
     });
 
     console.log(`MongoDB connected: ${conn.connection.host}`);
